@@ -5,6 +5,7 @@ import { notifySubscriptionUpdated } from "./notification-events";
 import { getStripeCredentials } from "./payment-credentials";
 import { changePayPalSubscriptionState } from "./paypal-subscriptions";
 import { cancelStripeSubscription } from "./stripe";
+import { changePluginSubscriptionState } from "./payment-plugins/subscription";
 import {
   isCancellableSubscriptionStatus,
   isTerminalSubscriptionStatus,
@@ -35,7 +36,9 @@ async function cancelWithProvider(record: FeatureRecord): Promise<void> {
   const paypalSubscriptionId = text(record.data.paypalSubscriptionId);
   const stripeSubscriptionId = text(record.data.stripeSubscriptionId);
 
-  if (paypalSubscriptionId) {
+  if (text(record.data.pluginSubscriptionRef)) {
+    await changePluginSubscriptionState(record, "cancel");
+  } else if (paypalSubscriptionId) {
     await changePayPalSubscriptionState({
       userId: record.userId,
       storeId,
@@ -92,7 +95,10 @@ export async function cancelSubscriptionRecord(
 
   // Stripe's `customer.subscription.deleted` webhook may already have marked
   // this record cancelled (and emailed the customer) while we waited.
-  if (text(record.data.stripeSubscriptionId)) {
+  if (
+    text(record.data.stripeSubscriptionId) ||
+    text(record.data.pluginSubscriptionRef)
+  ) {
     const current = await findFeatureRecord(record.id, record.userId);
     if (current && isTerminalSubscriptionStatus(current.status)) return current;
   }

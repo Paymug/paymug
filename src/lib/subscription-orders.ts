@@ -51,7 +51,7 @@ export async function createPendingSubscriptionOrder(
     affiliateId: input.affiliateId,
     environment: input.environment,
     paypalOrderId: input.paypalSubscriptionId,
-    gateway: "paypal",
+    gateway: input.gateway || "paypal",
     createdAt: new Date().toISOString(),
     githubUsername: input.githubUsername,
     githubAccessStatus:
@@ -206,7 +206,9 @@ function createPaidSubscriptionOrder(
     environment: input.subscription.environment,
     ...(input.gateway === "stripe"
       ? { stripePaymentIntentId: input.stripePaymentIntentId }
-      : {
+      : (input.gateway || "paypal") !== "paypal"
+        ? {}
+        : {
           paypalOrderId:
             typeof data.paypalSubscriptionId === "string"
               ? data.paypalSubscriptionId

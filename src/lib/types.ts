@@ -8,8 +8,9 @@ import type {
 import type { ProductVariantRecord } from "./product-variants";
 
 export type PayPalMode = "sandbox" | "live";
-export type PaymentGateway = "paypal" | "stripe" | "sepay";
-export type OrderGateway = "paypal" | "stripe" | "sepay" | "free" | "lemonsqueezy" | "polar" | "paddle" | "dodo";
+/** "paypal", "stripe", or the id of a payment provider plugin. */
+export type PaymentGateway = "paypal" | "stripe" | (string & {});
+export type OrderGateway = PaymentGateway | "free" | "lemonsqueezy" | "polar" | "paddle" | "dodo";
 export type AffiliateCommissionType = "percentage" | "fixed";
 export type AffiliateCommissionDuration = "one_time" | "recurring";
 export type AffiliateAttributionModel = "first_click" | "last_click";

@@ -8,7 +8,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PayPalButtons } from "@/components/PayPalButtons";
-import { SepayCheckoutButton } from "@/components/SepayCheckoutButton";
+import { PluginCheckoutButton } from "@/components/PluginCheckoutButton";
 import { StripeCheckoutButton } from "@/components/StripeCheckoutButton";
 import { Button, Input } from "@/components/ui";
 import { payPalButtonClass } from "@/components/ui.styles";
@@ -61,7 +61,7 @@ export function CheckoutClient({
   initialTransactionFeeAmount,
   paypalClientId,
   stripeEnabled,
-  sepayEnabled = false,
+  pluginProvider,
   mode,
   currency,
   isSubscription = false,
@@ -710,9 +710,27 @@ export function CheckoutClient({
                 {submitting ? "Redirecting to PayPal…" : "Subscribe with PayPal"}
               </button>
             )}
-            {!stripeEnabled && !paypalClientId && (
+            {pluginProvider?.subscriptions && (
+              <PluginCheckoutButton
+                subscription
+                provider={pluginProvider}
+                productId={productId}
+                custom={checkoutCustom}
+                customerEmail={email.trim()}
+                customerName={name.trim() || undefined}
+                discountCode={
+                  discountStatus === "valid"
+                    ? discountCode.trim() || undefined
+                    : undefined
+                }
+                affiliateCode={affiliateRef}
+                marketingOptIn={marketingOptIn}
+                disabled={!paymentReady || submitting}
+              />
+            )}
+            {!stripeEnabled && !paypalClientId && !pluginProvider?.subscriptions && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
-                {sepayEnabled
+                {pluginProvider
                   ? "Subscriptions are not available with this seller's payment method."
                   : "This seller hasn't connected a payment method yet. A valid forever-free discount can still complete without payment."}
               </p>
@@ -769,8 +787,9 @@ export function CheckoutClient({
                 onSuccess={onSuccess}
               />
             )}
-            {sepayEnabled && (
-              <SepayCheckoutButton
+            {pluginProvider && (
+              <PluginCheckoutButton
+                provider={pluginProvider}
                 productId={productId}
                 customAmount={customAmount}
                 custom={checkoutCustom}
@@ -781,11 +800,12 @@ export function CheckoutClient({
                     ? discountCode.trim() || undefined
                     : undefined
                 }
+                affiliateCode={affiliateRef}
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady}
               />
             )}
-            {!stripeEnabled && !paypalClientId && !sepayEnabled && (
+            {!stripeEnabled && !paypalClientId && !pluginProvider && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
                 This seller hasn&apos;t connected a payment method yet. A valid
                 free discount can still complete without payment.

@@ -13,6 +13,7 @@ import { notifySubscriptionUpdated } from "@/lib/notification-events";
 import { parseSubscriptionTrialDays } from "@/lib/subscription-trial.utils";
 import { jsonError } from "@/lib/utils";
 import { changePayPalSubscriptionState } from "@/lib/paypal-subscriptions";
+import { changePluginSubscriptionState } from "@/lib/payment-plugins/subscription";
 import { getStripeCredentials } from "@/lib/payment-credentials";
 import { cancelStripeSubscription } from "@/lib/stripe";
 import { sendSubscriptionStatusEmail } from "@/lib/transactional-emails";
@@ -123,11 +124,11 @@ export async function PATCH(
     try {
       const trialDays = parseSubscriptionTrialDays(input.data?.trialDays);
       if (
-        existing.data.paypalPlanId &&
+        (existing.data.paypalPlanId || existing.data.pluginSubscriptionRef) &&
         trialDays !== parseSubscriptionTrialDays(existing.data.trialDays)
       ) {
         return jsonError(
-          "The free trial cannot be changed after the PayPal plan is created",
+          "The free trial cannot be changed after the plan is created",
           409
         );
       }
@@ -204,6 +205,18 @@ export async function PATCH(
           : input.status === "active"
             ? "activate"
             : undefined;
+    if (existing.data.pluginSubscriptionRef && action) {
+      try {
+        await changePluginSubscriptionState(existing, action);
+      } catch (error) {
+        return jsonError(
+          error instanceof Error
+            ? error.message
+            : "Could not update the subscription",
+          400
+        );
+      }
+    }
     if (paypalSubscriptionId && action) {
       try {
         await changePayPalSubscriptionState({
@@ -348,6 +361,18 @@ export async function DELETE(
     existing.status !== "cancelled" &&
     existing.status !== "approval_cancelled"
   ) {
+    if (existing.data.pluginSubscriptionRef) {
+      try {
+        await changePluginSubscriptionState(existing, "cancel");
+      } catch (error) {
+        return jsonError(
+          error instanceof Error
+            ? error.message
+            : "Cancel the subscription before deleting it",
+          400
+        );
+      }
+    }
     const paypalSubscriptionId = String(
       existing.data.paypalSubscriptionId || ""
     );

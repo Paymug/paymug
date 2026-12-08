@@ -1,18 +1,51 @@
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
+import {
+  getPluginStatus,
+  getPluginWebhookPath,
+} from "@/lib/payment-plugins/host";
+import { getPaymentPlugin, listPaymentPlugins } from "@/lib/payment-plugins/registry";
+import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById, updateStore } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
 
-export async function GET() {
+async function listPluginProviders(userId: string, requestUrl: string) {
+  return Promise.all(
+    listPaymentPlugins().map(async (plugin) => {
+      const [sandbox, live] = await Promise.all(
+        (["sandbox", "live"] as const).map(async (mode) => ({
+          ...(await getPluginStatus(plugin, mode)),
+          webhookUrl: await getRuntimeAbsoluteUrl(
+            getPluginWebhookPath(plugin.id, userId, mode),
+            requestUrl
+          ),
+        }))
+      );
+      const label = plugin.currencies
+        ? `${plugin.name} (${plugin.currencies.join(", ")})`
+        : plugin.name;
+      return { id: plugin.id, name: plugin.name, label, sandbox, live };
+    })
+  );
+}
+
+export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
   const store = await getStoreById(user.activeStoreId, user.id);
   if (!store) return jsonError("Store not found", 404);
-  return Response.json({ provider: store.paymentGateway });
+  return Response.json({
+    provider: store.paymentGateway,
+    plugins: await listPluginProviders(user.id, request.url),
+  });
 }
 
 const providerSchema = z.object({
-  provider: z.enum(["paypal", "stripe", "sepay"]),
+  provider: z
+    .string()
+    .refine(
+      (id) => id === "paypal" || id === "stripe" || Boolean(getPaymentPlugin(id))
+    ),
 });
 
 export async function POST(request: Request) {

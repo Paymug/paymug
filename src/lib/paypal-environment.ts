@@ -4,6 +4,7 @@ import { getPayPalCredentials, getStripeCredentials } from "./payment-credential
 import type { PayPalMode } from "./types";
 import type { PayPalEnvironmentState } from "./paypal-environment.types";
 import { getStoreById } from "./stores";
+import { isPluginReady } from "./payment-plugins/host";
 
 export async function getPayPalEnvironmentState(
   userId: string,
@@ -17,6 +18,15 @@ export async function getPayPalEnvironmentState(
     getStripeCredentials(userId, "sandbox", storeId),
     getStripeCredentials(userId, "live", storeId),
   ]);
+
+  const gateway = store?.paymentGateway || "paypal";
+  if (gateway !== "paypal" && gateway !== "stripe") {
+    const [sandbox, live] = await Promise.all([
+      isPluginReady(gateway, "sandbox"),
+      isPluginReady(gateway, "live"),
+    ]);
+    return { active, availability: { sandbox, live } };
+  }
 
   return {
     active,

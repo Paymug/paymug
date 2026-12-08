@@ -1,3 +1,4 @@
+import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
 import { LocalDateTime } from "@/components/LocalDateTime";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -73,7 +74,7 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
     );
   }
 
-  if (order.status === "pending" && order.gateway === "sepay") {
+  if (order.status === "pending" && getPaymentPlugin(order.gateway)) {
     return (
       <Shell>
         <PendingConfirmationClient productName={order.productName} />

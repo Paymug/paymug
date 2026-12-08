@@ -11,10 +11,11 @@ import { getGitHubCallbackUrlForHostname } from "./github-hostname.utils";
 import { getStoreById } from "./stores";
 import {
   getPayPalCredentials,
-  getSepayCredentials,
   getStripeCredentials,
 } from "./payment-credentials";
 import { getPayPalWebhookStatus } from "./paypal-webhooks";
+import { getPluginStatus } from "./payment-plugins/host";
+import { getPaymentPlugin } from "./payment-plugins/registry";
 import { getRuntimeConfiguration } from "./runtime-env";
 import type {
   SetupChecklist,
@@ -49,8 +50,6 @@ export const getSetupChecklist = cache(
       paypalLive,
       stripeSandbox,
       stripeLive,
-      sepaySandbox,
-      sepayLive,
       github,
       products,
       sandboxPaidOrder,
@@ -63,8 +62,6 @@ export const getSetupChecklist = cache(
         getPayPalCredentials(userId, "live", storeId),
         getStripeCredentials(userId, "sandbox", storeId),
         getStripeCredentials(userId, "live", storeId),
-        getSepayCredentials(userId, "sandbox", storeId),
-        getSepayCredentials(userId, "live", storeId),
         getGitHubConnection(userId, storeId),
         listProductSummariesByUser(userId, storeId, environment),
         // Only sandbox orders count; skip the query when scoped to live.
@@ -79,18 +76,25 @@ export const getSetupChecklist = cache(
       (product) => product.status === "published"
     );
     const selectedProvider = activeStore?.paymentGateway || "paypal";
-    const sandboxConnection =
-      selectedProvider === "sepay"
-        ? sepaySandbox
-        : selectedProvider === "stripe"
-          ? stripeSandbox
-          : paypalSandbox;
-    const liveConnection =
-      selectedProvider === "sepay"
-        ? sepayLive
-        : selectedProvider === "stripe"
-          ? stripeLive
-          : paypalLive;
+    const plugin = getPaymentPlugin(selectedProvider);
+    const [sandboxPlugin, livePlugin] = plugin
+      ? await Promise.all([
+          getPluginStatus(plugin, "sandbox"),
+          getPluginStatus(plugin, "live"),
+        ])
+      : [undefined, undefined];
+    const builtIn =
+      selectedProvider === "paypal" || selectedProvider === "stripe";
+    const sandboxConnection = !builtIn
+      ? sandboxPlugin?.connected
+      : selectedProvider === "stripe"
+        ? stripeSandbox
+        : paypalSandbox;
+    const liveConnection = !builtIn
+      ? livePlugin?.connected
+      : selectedProvider === "stripe"
+        ? stripeLive
+        : paypalLive;
     const [sandboxPayPalWebhook, livePayPalWebhook] = await Promise.all([
       selectedProvider !== "paypal"
         ? Promise.resolve("not_configured" as const)
@@ -99,18 +103,16 @@ export const getSetupChecklist = cache(
         ? Promise.resolve("not_configured" as const)
         : getPayPalWebhookStatus({ userId, mode: "live" }),
     ]);
-    const sandboxWebhookReady =
-      selectedProvider === "sepay"
-        ? Boolean(sepaySandbox?.ipnSecret)
-        : selectedProvider === "stripe"
-          ? Boolean(stripeSandbox?.webhookSecret)
-          : sandboxPayPalWebhook === "active";
-    const liveWebhookReady =
-      selectedProvider === "sepay"
-        ? Boolean(sepayLive?.ipnSecret)
-        : selectedProvider === "stripe"
-          ? Boolean(stripeLive?.webhookSecret)
-          : livePayPalWebhook === "active";
+    const sandboxWebhookReady = !builtIn
+      ? Boolean(sandboxPlugin?.webhookReady)
+      : selectedProvider === "stripe"
+        ? Boolean(stripeSandbox?.webhookSecret)
+        : sandboxPayPalWebhook === "active";
+    const liveWebhookReady = !builtIn
+      ? Boolean(livePlugin?.webhookReady)
+      : selectedProvider === "stripe"
+        ? Boolean(stripeLive?.webhookSecret)
+        : livePayPalWebhook === "active";
     const appUrl = runtime.values.NEXT_PUBLIC_APP_URL;
     const githubRequestOrigin =
       requestOrigin || "http://localhost:3000";

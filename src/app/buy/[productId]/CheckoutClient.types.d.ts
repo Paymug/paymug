@@ -31,7 +31,8 @@ export interface CheckoutClientProps {
   initialTransactionFeeAmount: number;
   paypalClientId?: string;
   stripeEnabled: boolean;
-  sepayEnabled?: boolean;
+  /** Set when the store sells through a ready payment provider plugin. */
+  pluginProvider?: { id: string; name: string; subscriptions: boolean };
   mode: "sandbox" | "live";
   currency: string;
   /** Recurring product subscription checkout. */

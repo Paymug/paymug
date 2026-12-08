@@ -4,8 +4,10 @@
   "private": true,
   "packageManagerx": "npm@10.9.2",
   "scripts": {
+    "plugins": "node scripts/resolve-plugins.mjs",
+    "predev": "node scripts/resolve-plugins.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/generate-runtime-migrations.mjs && node scripts/write-paymug-build-info.mjs",
+    "prebuild": "node scripts/resolve-plugins.mjs && node scripts/generate-runtime-migrations.mjs && node scripts/write-paymug-build-info.mjs",
     "build": "opennextjs-cloudflare build",
     "build:next": "next build",
     "start": "next start",

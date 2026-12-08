@@ -6,6 +6,8 @@ import {
 import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
 import { jsonError } from "@/lib/utils";
 import { getStoreById } from "@/lib/stores";
+import { isPluginReady } from "@/lib/payment-plugins/host";
+import { getGatewayName } from "@/lib/payment-plugins/registry";
 
 const environmentSchema = z.object({
   environment: z.enum(["sandbox", "live"]),
@@ -25,12 +27,16 @@ export async function POST(req: Request) {
     getStripeCredentials(user.id, environment, user.activeStoreId),
   ]);
 
+  const gateway = store?.paymentGateway || "paypal";
   const selectedConnection =
-    store?.paymentGateway === "stripe" ? stripe : paypal;
+    gateway === "stripe"
+      ? stripe
+      : gateway === "paypal"
+        ? paypal
+        : await isPluginReady(gateway, environment);
   if (!selectedConnection) {
     const label = environment === "live" ? "live" : "sandbox";
-    const provider =
-      store?.paymentGateway === "stripe" ? "Stripe" : "PayPal";
+    const provider = getGatewayName(gateway);
     return jsonError(
       `${provider} ${label} credentials are required before switching environments.`,
       409

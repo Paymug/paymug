@@ -10,13 +10,15 @@ import {
   createOrder,
   findProductById,
 } from "@/lib/db";
-import { getSepayCredentials } from "@/lib/payment-credentials";
+import {
+  getPluginConnection,
+  getPluginWebhookPath,
+} from "@/lib/payment-plugins/host";
 import { notifyInvoiceCreated } from "@/lib/notification-events";
 import { isSubscriptionProduct } from "@/lib/product-billing";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
-import { buildSepayCheckoutFields, getSepayCheckoutUrl, SEPAY_CURRENCY } from "@/lib/sepay";
 import { jsonError, uid } from "@/lib/utils";
 import { getStoreById } from "@/lib/stores";
 import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
@@ -41,7 +43,11 @@ const schema = z.object({
   custom: checkoutCustomDataSchema.optional(),
 });
 
-export async function POST(request: Request) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ provider: string }> },
+) {
+  const { provider } = await params;
   try {
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) {
@@ -53,10 +59,7 @@ export async function POST(request: Request) {
       return jsonError("Product not available", 404);
     }
     if (isSubscriptionProduct(product)) {
-      return jsonError("SePay does not support subscriptions", 400);
-    }
-    if (product.currency.toUpperCase() !== SEPAY_CURRENCY) {
-      return jsonError("SePay only supports VND products", 400);
+      return jsonError("Use subscription checkout for this product", 400);
     }
     const basePrice = resolveProductCheckoutPrice(
       product,
@@ -70,16 +73,20 @@ export async function POST(request: Request) {
     assertSeatAddOnOrder(seatAddOn, configuration, parsed.data.customerEmail);
     const checkoutPrice = configuration.price;
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== "sepay") {
-      return jsonError("SePay is not enabled for this store", 409);
+    if (store?.paymentGateway !== provider) {
+      return jsonError("This payment provider is not enabled for this store", 409);
     }
-    const connection = await getSepayCredentials(
-      product.userId,
-      product.environment,
-      product.storeId
-    );
+    const connection = await getPluginConnection(provider, product.environment);
     if (!connection) {
-      return jsonError("Seller has not configured SePay yet", 400);
+      return jsonError("Seller has not configured this payment provider yet", 400);
+    }
+    const { plugin, context } = connection;
+    const currency = product.currency.toUpperCase();
+    if (plugin.currencies && !plugin.currencies.includes(currency)) {
+      return jsonError(
+        `${plugin.name} only supports ${plugin.currencies.join(", ")} products`,
+        400
+      );
     }
     const discount = await resolveDiscount(
       product.userId,
@@ -113,9 +120,8 @@ export async function POST(request: Request) {
     if (pricing.total === 0) {
       return jsonError("This purchase is free and does not require payment", 400);
     }
-    if (pricing.total % 100 !== 0) {
-      return jsonError("SePay amounts must be whole VND", 400);
-    }
+    const amountError = plugin.checkAmount?.(pricing.total, currency);
+    if (amountError) return jsonError(amountError, 400);
     if (parsed.data.marketingOptIn) {
       await subscribeCheckoutCustomer(
         product.userId,
@@ -148,8 +154,8 @@ export async function POST(request: Request) {
       discountAmount: pricing.discountAmount,
       transactionFeeAmount: pricing.transactionFeeAmount,
       affiliateId: affiliate?.id,
-      environment: connection.mode,
-      gateway: "sepay",
+      environment: context.mode,
+      gateway: provider,
       createdAt: new Date().toISOString(),
       githubAccessStatus:
         product.githubRepoOwner && product.githubRepoName
@@ -173,27 +179,32 @@ export async function POST(request: Request) {
       `${getProductPublicPath(product)}?${cancelParams.toString()}`,
       request.url
     );
-    const fields = buildSepayCheckoutFields({
-      merchantId: connection.merchantId,
-      secretKey: connection.secretKey,
+    const webhookUrl = await getRuntimeAbsoluteUrl(
+      getPluginWebhookPath(provider, product.userId, context.mode),
+      request.url
+    );
+    const session = await plugin.createCheckout(context, {
       orderId: order.id,
-      amountCents: pricing.total,
-      description: `Order ${order.id.slice(0, 8)} - ${product.name}`.slice(0, 120),
+      productName: product.name,
+      amount: pricing.total,
+      currency: product.currency,
+      customerEmail: parsed.data.customerEmail,
+      customerName: parsed.data.customerName,
       successUrl,
-      errorUrl: cancelUrl,
       cancelUrl,
+      webhookUrl,
     });
     await notifyInvoiceCreated(order);
     return Response.json({
       orderId: order.id,
-      checkoutUrl: getSepayCheckoutUrl(connection.mode),
-      fields,
+      checkoutUrl: session.url,
+      fields: session.fields,
     });
   } catch (error) {
     if (error instanceof SeatAddOnError) return jsonError(error.message, 400);
     const message =
-      error instanceof Error ? error.message : "Failed to start SePay checkout";
-    console.error("sepay create-session error:", message);
+      error instanceof Error ? error.message : "Failed to start checkout";
+    console.error(`${provider} create-session error:`, message);
     return jsonError(message, 500);
   }
 }

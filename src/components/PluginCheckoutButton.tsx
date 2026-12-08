@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { Alert, Button } from "./ui";
 import {
-  createSepayCheckout,
-  postSepayCheckoutForm,
-} from "./sepay-checkout-button.utils";
-import type { SepayCheckoutButtonProps } from "./SepayCheckoutButton.types";
+  createPluginCheckout,
+  openCheckout,
+} from "./plugin-checkout-button.utils";
+import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
 
-export function SepayCheckoutButton({
+export function PluginCheckoutButton({
+  provider,
   disabled,
-  label = "Pay with SePay",
   ...details
-}: SepayCheckoutButtonProps) {
+}: PluginCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,13 +20,12 @@ export function SepayCheckoutButton({
     setLoading(true);
     setError(null);
     try {
-      const { checkoutUrl, fields } = await createSepayCheckout(details);
-      postSepayCheckoutForm(checkoutUrl, fields);
+      openCheckout(await createPluginCheckout(provider.id, details));
     } catch (checkoutError) {
       setError(
         checkoutError instanceof Error
           ? checkoutError.message
-          : "Could not start SePay checkout"
+          : "Could not start checkout"
       );
       setLoading(false);
     }
@@ -41,7 +40,7 @@ export function SepayCheckoutButton({
         disabled={disabled || loading}
         onClick={checkout}
       >
-        {loading ? "Opening SePay…" : label}
+        {loading ? `Opening ${provider.name}…` : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`}
       </Button>
     </div>
   );

@@ -23,6 +23,10 @@ import {
 import { sendSubscriptionStatusEmail } from "@/lib/transactional-emails";
 import type { PayPalMode } from "@/lib/types";
 import type { SubscriptionApprovedPageProps } from "./page.types";
+import { headers } from "next/headers";
+import { syncPluginSubscription } from "@/lib/payment-plugins/subscription";
+import { getGatewayName } from "@/lib/payment-plugins/registry";
+import { getRequestOrigin } from "@/lib/request-origin.utils";
 
 export default async function SubscriptionApprovedPage({
   searchParams,
@@ -34,8 +38,31 @@ export default async function SubscriptionApprovedPage({
   let active = false;
   let trialing = false;
   let trialEndsAt: string | undefined;
+  let providerName = "PayPal";
 
-  if (subscription?.feature === "subscriptions") {
+  if (
+    subscription?.feature === "subscriptions" &&
+    typeof subscription.data.pluginProvider === "string"
+  ) {
+    providerName = getGatewayName(subscription.data.pluginProvider);
+    try {
+      const synced = await syncPluginSubscription(
+        subscription.id,
+        getRequestOrigin(await headers()) || "http://localhost",
+      );
+      trialing = synced.status === "trialing";
+      active = trialing || synced.status === "active";
+      trialEndsAt =
+        typeof synced.data.trialEndsAt === "string"
+          ? synced.data.trialEndsAt
+          : undefined;
+    } catch (error) {
+      console.error("Subscription sync failed", {
+        recordId: subscription.id,
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  } else if (subscription?.feature === "subscriptions") {
     const paypalSubscriptionId = String(
       subscription.data.paypalSubscriptionId || ""
     );
@@ -142,13 +169,13 @@ export default async function SubscriptionApprovedPage({
         <p className="mt-3 text-sm text-muted">
           {trialing ? (
             <>
-              PayPal confirmed your subscription. Your free trial ends{" "}
+              {providerName} confirmed your subscription. Your free trial ends{" "}
               <LocalDateTime value={trialEndsAt || ""} variant="date" />, then
               recurring billing begins.
             </>
           ) : active
-              ? "PayPal confirmed your recurring subscription."
-              : "PayPal is still finalizing the subscription. The seller can see its current status."}
+              ? `${providerName} confirmed your recurring subscription.`
+              : `${providerName} is still finalizing the subscription. The seller can see its current status.`}
         </p>
         <Link
           href="/"

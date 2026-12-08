@@ -16,6 +16,7 @@ import {
   listFeatureRecordsInRange,
 } from "@/lib/feature-records";
 import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
+import { isPluginReady } from "@/lib/payment-plugins/host";
 import { DashboardOverview } from "./DashboardOverview";
 import {
   dashboardFilterCookieName,
@@ -116,6 +117,13 @@ export default async function DashboardPage({
       getStripeCredentials(user.id, undefined, user.activeStoreId),
       getStoreById(user.activeStoreId, user.id),
     ]);
+  const gateway = store?.paymentGateway || "paypal";
+  const gatewayReady =
+    gateway === "paypal"
+      ? Boolean(paypal)
+      : gateway === "stripe"
+        ? Boolean(stripe)
+        : await isPluginReady(gateway, user.environment);
   // Bucket everything by the user's local day and hour.
   const orders = shiftToWallClock(rawOrders, timeZone);
   const subscriptions = shiftToWallClock(rawSubscriptions, timeZone);
@@ -169,7 +177,7 @@ export default async function DashboardPage({
         defaultMetricKey={overview.primary.key}
         currency={overview.currency}
       >
-        {!(store?.paymentGateway === "stripe" ? stripe : paypal) && (
+        {!gatewayReady && (
           <div className="mt-6 flex flex-col gap-3 rounded-xl border border-[#f2d991] bg-[#fffaf0] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-foreground">

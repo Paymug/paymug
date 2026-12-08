@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Select, Spinner } from "@/components/ui";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
-import type { PaymentProviderResponse } from "./page.types";
+import type { PaymentProviderResponse, PluginProvider } from "./page.types";
+import { PluginConnectionCard } from "./PluginConnectionCard";
 import { PayPalConnectionCard } from "./PayPalConnectionCard";
-import { SepayConnectionCard } from "./SepayConnectionCard";
 import { StripeConnectionCard } from "./StripeConnectionCard";
 import { PaymentSetupSection } from "./PaymentSetupSection";
 import {
@@ -14,10 +14,9 @@ import {
   savePaymentProvider,
 } from "./payment-provider.utils";
 
-const providerLabels: Record<PaymentProviderResponse["provider"], string> = {
+const builtInLabels: Record<string, string> = {
   paypal: "PayPal",
   stripe: "Stripe",
-  sepay: "SePay",
 };
 
 export default function PaymentsPage() {
@@ -25,6 +24,7 @@ export default function PaymentsPage() {
   const [provider, setProvider] = useState<
     PaymentProviderResponse["provider"]
   >("paypal");
+  const [plugins, setPlugins] = useState<PluginProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +32,9 @@ export default function PaymentsPage() {
   const [connectionStatus, setConnectionStatus] = useState<
     Record<string, boolean>
   >({});
+
+  const nameOf = (id: string) =>
+    builtInLabels[id] || plugins.find((item) => item.id === id)?.name || id;
 
   const setProviderStatus = useCallback(
     (mode: string, connected: boolean) => {
@@ -56,20 +59,13 @@ export default function PaymentsPage() {
     [setProviderStatus]
   );
 
-  const onSepaySandboxStatusChange = useCallback(
-    (connected: boolean) => setProviderStatus("sepay-sandbox", connected),
-    [setProviderStatus]
-  );
-  const onSepayLiveStatusChange = useCallback(
-    (connected: boolean) => setProviderStatus("sepay-live", connected),
-    [setProviderStatus]
-  );
-
   useEffect(() => {
     let active = true;
     void fetchPaymentProvider()
       .then((data) => {
-        if (active) setProvider(data.provider);
+        if (!active) return;
+        setProvider(data.provider);
+        setPlugins(data.plugins || []);
       })
       .catch((loadError) => {
         if (active) {
@@ -98,7 +94,7 @@ export default function PaymentsPage() {
       const data = await savePaymentProvider(selectedProvider);
       setProvider(data.provider);
       setSuccess(
-        `${providerLabels[data.provider]} is now the store's payment provider.`
+        `${nameOf(data.provider)} is now the store's payment provider.`
       );
       router.refresh();
     } catch (providerError) {
@@ -120,13 +116,18 @@ export default function PaymentsPage() {
     );
   }
 
-  const providerLabel = providerLabels[provider];
+  const providerLabel = nameOf(provider);
+  const plugin = plugins.find((item) => item.id === provider);
+  const builtIn = provider in builtInLabels;
   const sandboxStatusKey = `${provider}-sandbox`;
   const liveStatusKey = `${provider}-live`;
-  const completedSteps =
-    1 +
-    Number(Boolean(connectionStatus[sandboxStatusKey])) +
-    Number(Boolean(connectionStatus[liveStatusKey]));
+  const sandboxComplete = builtIn
+    ? Boolean(connectionStatus[sandboxStatusKey])
+    : Boolean(plugin?.sandbox.connected);
+  const liveComplete = builtIn
+    ? Boolean(connectionStatus[liveStatusKey])
+    : Boolean(plugin?.live.connected);
+  const completedSteps = 1 + Number(sandboxComplete) + Number(liveComplete);
   const progress = Math.round((completedSteps / 3) * 100);
 
   return (
@@ -191,7 +192,10 @@ export default function PaymentsPage() {
             options={[
               { value: "paypal", label: "PayPal" },
               { value: "stripe", label: "Stripe" },
-              { value: "sepay", label: "SePay (VND)" },
+              ...plugins.map((item) => ({ value: item.id, label: item.label })),
+              ...(!builtIn && !plugin
+                ? [{ value: provider, label: `${provider} (not installed)` }]
+                : []),
             ]}
           />
           <p className="mt-2 text-sm text-muted">
@@ -213,24 +217,26 @@ export default function PaymentsPage() {
           stepNumber={2}
           title={`${providerLabel} sandbox`}
           description="Test checkout and webhook delivery safely."
-          complete={Boolean(connectionStatus[sandboxStatusKey])}
-          defaultOpen={!connectionStatus[sandboxStatusKey]}
+          complete={sandboxComplete}
+          defaultOpen={!sandboxComplete}
         >
           {provider === "paypal" ? (
             <PayPalConnectionCard
               mode="sandbox"
               onStatusChange={onPayPalSandboxStatusChange}
             />
-          ) : provider === "sepay" ? (
-            <SepayConnectionCard
-              mode="sandbox"
-              onStatusChange={onSepaySandboxStatusChange}
-            />
-          ) : (
+          ) : provider === "stripe" ? (
             <StripeConnectionCard
               mode="sandbox"
               onStatusChange={onStripeSandboxStatusChange}
             />
+          ) : plugin ? (
+            <PluginConnectionCard status={plugin.sandbox} />
+          ) : (
+            <p className="text-sm text-muted">
+              This provider is not part of this build. Add it to
+              paymug.plugins.json and redeploy.
+            </p>
           )}
         </PaymentSetupSection>
 
@@ -238,23 +244,25 @@ export default function PaymentsPage() {
           stepNumber={3}
           title={`${providerLabel} live`}
           description="Accept production payments from customers."
-          complete={Boolean(connectionStatus[liveStatusKey])}
+          complete={liveComplete}
         >
           {provider === "paypal" ? (
             <PayPalConnectionCard
               mode="live"
               onStatusChange={onPayPalLiveStatusChange}
             />
-          ) : provider === "sepay" ? (
-            <SepayConnectionCard
-              mode="live"
-              onStatusChange={onSepayLiveStatusChange}
-            />
-          ) : (
+          ) : provider === "stripe" ? (
             <StripeConnectionCard
               mode="live"
               onStatusChange={onStripeLiveStatusChange}
             />
+          ) : plugin ? (
+            <PluginConnectionCard status={plugin.live} />
+          ) : (
+            <p className="text-sm text-muted">
+              This provider is not part of this build. Add it to
+              paymug.plugins.json and redeploy.
+            </p>
           )}
         </PaymentSetupSection>
       </section>

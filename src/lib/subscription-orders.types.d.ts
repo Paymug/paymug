@@ -15,7 +15,9 @@ export interface CreatePendingSubscriptionOrderInput {
   transactionFeeAmount: number;
   affiliateId?: string;
   environment: PayPalMode;
-  paypalSubscriptionId: string;
+  paypalSubscriptionId?: string;
+  /** Set for payment provider plugins; PayPal when left out. */
+  gateway?: string;
   githubUsername?: string;
 }
 
@@ -32,7 +34,7 @@ export interface RecordSubscriptionPaymentOrderInput {
    * Stripe renewals: a deterministic order id derived from the invoice, so a
    * redelivered webhook finds the order it already created.
    */
-  gateway?: "paypal" | "stripe";
+  gateway?: string;
   orderId?: string;
   stripePaymentIntentId?: string;
 }

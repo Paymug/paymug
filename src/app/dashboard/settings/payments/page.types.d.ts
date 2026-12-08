@@ -2,7 +2,9 @@ import type { PayPalMode } from "@/lib/types";
 import type { ReactNode } from "react";
 
 export interface PaymentProviderResponse {
-  provider: "paypal" | "stripe" | "sepay";
+  provider: string;
+  /** Payment provider plugins in this build. Only returned when loading. */
+  plugins?: PluginProvider[];
   error?: string;
 }
 
@@ -52,11 +54,6 @@ export interface StripeConnectionResponse {
   error?: string;
 }
 
-export interface SepayConnectionCardProps {
-  mode: PayPalMode;
-  onStatusChange?(connected: boolean): void;
-}
-
 export interface StripeConnectionCardProps {
   mode: PayPalMode;
   onStatusChange?(connected: boolean): void;
@@ -74,4 +71,23 @@ export interface PaymentSetupSectionProps {
   complete: boolean;
   defaultOpen?: boolean;
   children: ReactNode;
+}
+
+export interface PluginProviderStatus {
+  connected: boolean;
+  requiredEnvVars: string[];
+  missingEnvVars: string[];
+  webhookUrl: string;
+}
+
+export interface PluginProvider {
+  id: string;
+  name: string;
+  label: string;
+  sandbox: PluginProviderStatus;
+  live: PluginProviderStatus;
+}
+
+export interface PluginConnectionCardProps {
+  status: PluginProviderStatus;
 }

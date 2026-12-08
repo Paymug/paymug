@@ -1,3 +1,4 @@
+import type { OrderGateway, PaymentGateway } from "../lib/types";
 import {
   index,
   integer,
@@ -44,9 +45,8 @@ export const stores = sqliteTable(
     paymentCredentialSourceStoreId: text(
       "payment_credential_source_store_id"
     ),
-    paymentGateway: text("payment_gateway", {
-      enum: ["paypal", "stripe", "sepay"],
-    })
+    paymentGateway: text("payment_gateway")
+      .$type<PaymentGateway>()
       .notNull()
       .default("paypal"),
     githubCredentialSourceStoreId: text(
@@ -408,7 +408,7 @@ export const orders = sqliteTable(
   paypalCaptureId: text("paypal_capture_id"),
   stripeCheckoutSessionId: text("stripe_checkout_session_id"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
-  gateway: text("gateway", { enum: ["paypal", "stripe", "sepay", "free", "lemonsqueezy", "polar", "paddle", "dodo"] }).notNull().default("paypal"),
+  gateway: text("gateway").$type<OrderGateway>().notNull().default("paypal"),
   variantId: text("variant_id"),
   variantName: text("variant_name"),
   source: text("source"),

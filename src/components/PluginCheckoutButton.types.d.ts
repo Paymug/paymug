@@ -1,0 +1,15 @@
+import type { CheckoutCustomData } from "@/lib/checkout-custom-data.types";
+
+export interface PluginCheckoutButtonProps {
+  provider: { id: string; name: string };
+  productId: string;
+  customAmount?: number;
+  custom?: CheckoutCustomData;
+  customerEmail: string;
+  customerName?: string;
+  discountCode?: string;
+  affiliateCode?: string;
+  marketingOptIn?: boolean;
+  disabled?: boolean;
+  subscription?: boolean;
+}

@@ -13,6 +13,11 @@ Built with Next.js 16, Tailwind CSS, Cloudflare D1, and Drizzle ORM.
 ![](/demo.png)
 
 
+## Payment provider plugins
+
+PayPal and Stripe are built in. Other providers (such as SePay) are plugins,
+listed in `paymug.plugins.json`. See [packages/README.md](packages/README.md).
+
 ## Links and demo access
 
 | Demos | URL | Login |

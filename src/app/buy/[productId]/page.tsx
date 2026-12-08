@@ -11,7 +11,6 @@ import { getSessionUser } from "@/lib/auth";
 import { findProductByPublicIdentifier, findUserById } from "@/lib/db";
 import {
   getPayPalCredentials,
-  getSepayCredentials,
   getStripeCredentials,
 } from "@/lib/payment-credentials";
 import {
@@ -25,6 +24,8 @@ import {
 } from "@/lib/license-entitlements";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getStoreById } from "@/lib/stores";
+import { isPluginReady } from "@/lib/payment-plugins/host";
+import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
 import { CheckoutClient } from "./CheckoutClient";
 import {
   buildProductSlugRedirectPath,
@@ -148,13 +149,14 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
           product.storeId,
         )
       : undefined;
-  const sepay =
-    store.paymentGateway === "sepay"
-      ? await getSepayCredentials(
-          product.userId,
-          product.environment,
-          product.storeId,
-        )
+  const plugin = getPaymentPlugin(store.paymentGateway);
+  const pluginProvider =
+    plugin && (await isPluginReady(plugin.id, product.environment))
+      ? {
+          id: plugin.id,
+          name: plugin.name,
+          subscriptions: Boolean(plugin.subscriptions),
+        }
       : undefined;
   const initialPricing = calculateCheckoutPricing(product, 0, checkoutPrice);
   const isSandbox = product.environment === "sandbox";
@@ -348,8 +350,8 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
                   }
                   paypalClientId={paypal?.clientId}
                   stripeEnabled={Boolean(stripe)}
-                  sepayEnabled={Boolean(sepay)}
-                  mode={paypal?.mode || stripe?.mode || sepay?.mode || "sandbox"}
+                  pluginProvider={pluginProvider}
+                  mode={paypal?.mode || stripe?.mode || product.environment}
                   currency={product.currency}
                   isSubscription={isSubscriptionProduct(product)}
                   trialDays={product.trialDays}

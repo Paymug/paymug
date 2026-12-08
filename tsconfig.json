@@ -19,7 +19,8 @@
 			}
 		],
 		"paths": {
-			"@/*": ["./src/*"]
+			"@/*": ["./src/*"],
+			"@paymug/plugin-sdk": ["./packages/plugin-sdk/src/index.ts"]
 		},
 		"types": [
 			"./cloudflare-env.d.ts",
