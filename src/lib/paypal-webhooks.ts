@@ -26,6 +26,7 @@ import {
   recordSubscriptionPaymentOrder,
 } from "./subscription-orders";
 import { absoluteUrl } from "./utils";
+import { modePath, stripSandboxPrefix } from "./store-mode.utils";
 import type {
   PayPalWebhookEvent,
   PayPalWebhookConfiguration,
@@ -68,7 +69,7 @@ export function getPayPalSubscriptionWebhookUrl(
   webhookOrigin?: string
 ) {
   return absoluteUrl(
-    `/api/webhooks/paypal/${mode}`,
+    modePath(mode, `/api/webhooks/paypal/${mode}`),
     requestUrl,
     webhookOrigin
   );
@@ -91,10 +92,12 @@ function isPayPalSubscriptionWebhookUrl(
 ) {
   try {
     const url = new URL(value);
-    // New static route, or the legacy per-user route (migrated on next setup).
+    // Current route, or an older one without `/sandbox` or with the user id
+    // (both are migrated on the next setup).
+    const pathname = stripSandboxPrefix(url.pathname);
     return (
-      url.pathname === `/api/webhooks/paypal/${mode}` ||
-      url.pathname === `/api/webhooks/paypal/${encodeURIComponent(userId)}/${mode}`
+      pathname === `/api/webhooks/paypal/${mode}` ||
+      pathname === `/api/webhooks/paypal/${encodeURIComponent(userId)}/${mode}`
     );
   } catch {
     return false;

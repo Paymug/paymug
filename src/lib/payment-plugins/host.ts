@@ -9,6 +9,7 @@ import { readEnvValue } from "@/lib/payment-credentials";
 import type { PayPalMode } from "@/lib/types";
 import { getPlugin } from "./registry";
 import { getPluginSettings, missingPluginSettings } from "./settings";
+import { modePath } from "../store-mode.utils";
 
 async function readPluginEnv(plugin: PaymentProviderPlugin, mode: PayPalMode) {
   const { required, webhook, optional = [] } = plugin.env[mode];
@@ -47,9 +48,12 @@ export function getPluginWebhookPath(
   userId: string,
   mode: PayPalMode,
 ) {
-  return id === "sepay"
-    ? `/api/webhooks/sepay/${userId}/${mode}`
-    : `/api/webhooks/plugins/${id}/${userId}/${mode}`;
+  return modePath(
+    mode,
+    id === "sepay"
+      ? `/api/webhooks/sepay/${userId}/${mode}`
+      : `/api/webhooks/plugins/${id}/${userId}/${mode}`,
+  );
 }
 
 export async function getPluginStatus(

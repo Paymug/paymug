@@ -18,6 +18,7 @@ import type {
   StorePageNavigation,
   StorePageStatus,
 } from "@/lib/store-pages.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function PageEditor({ page }: PageEditorProps) {
   const router = useRouter();
@@ -166,7 +167,7 @@ export function PageEditor({ page }: PageEditorProps) {
                 <h2 className="text-lg font-semibold">Settings</h2>
                 {page?.status === "published" ? (
                   <Link
-                    href={`/${page.slug}`}
+                    href={modePath(page.environment, `/${page.slug}`)}
                     target="_blank"
                     className="inline-flex items-center gap-1.5 rounded-full border border-[#dedee7] px-3 py-1.5 text-xs font-semibold hover:bg-[#f5f5f2]"
                   >

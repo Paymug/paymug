@@ -7,6 +7,7 @@ export interface StoreSettingsFormProps {
   previewContent?: ReactNode;
   initialName: string;
   initialSlug: string;
+  environment: import("@/lib/types").PayPalMode;
   initialDomain?: string;
   initialIsPrimary: boolean;
   initialDescription: string;

@@ -1,6 +1,7 @@
 import { findUserByStoreSlug, listProductsByUser } from "@/lib/db";
 import { getStoreById } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
+import { getRequestMode } from "@/lib/request-mode";
 
 type Ctx = { params: Promise<{ slug: string }> };
 
@@ -13,7 +14,7 @@ export async function GET(_req: Request, ctx: Ctx) {
   const products = (await listProductsByUser(
     user.id,
     user.activeStoreId,
-    user.environment,
+    await getRequestMode(),
   ))
     .filter(
       (product) =>

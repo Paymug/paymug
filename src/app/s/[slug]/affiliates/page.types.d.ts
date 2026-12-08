@@ -8,6 +8,7 @@ export interface AffiliateApplicationResponse {
 }
 
 export interface AffiliateApplicationFormProps {
+  mode: import("@/lib/types").PayPalMode;
   storeSlug: string;
 }
 

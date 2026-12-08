@@ -7,6 +7,7 @@ import {
 import { getPrimaryStore, getStoreById } from "@/lib/stores";
 import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import type { StorefrontPageProps } from "./page.types";
+import { getRequestMode } from "@/lib/request-mode";
 
 export async function generateStorefrontMetadata({
   params,
@@ -19,7 +20,9 @@ export async function generateStorefrontMetadata({
   ]);
   return buildStorefrontMetadata(
     slug,
-    store ? getStorefrontBasePath(store, primaryStore) || "/" : "/",
+    store
+      ? getStorefrontBasePath(store, primaryStore, await getRequestMode()) || "/"
+      : "/",
   );
 }
 

@@ -6,9 +6,11 @@ import type {
   AffiliateApplicationFormProps,
   AffiliateApplicationResponse,
 } from "./page.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function AffiliateApplicationForm({
   storeSlug,
+  mode,
 }: AffiliateApplicationFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -26,7 +28,7 @@ export function AffiliateApplicationForm({
     setError(null);
     try {
       const response = await fetch(
-        `/api/stores/${encodeURIComponent(storeSlug)}/affiliates`,
+        modePath(mode, `/api/stores/${encodeURIComponent(storeSlug)}/affiliates`),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

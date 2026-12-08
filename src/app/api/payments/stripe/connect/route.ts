@@ -4,6 +4,7 @@ import {
   getStripeRequiredEnvKeys,
 } from "@/lib/payment-credentials";
 import { jsonError } from "@/lib/utils";
+import { modePath } from "@/lib/store-mode.utils";
 
 export async function GET(request: Request) {
   const user = await getSessionUser();
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
     mode,
     webhookConfigured: status.webhookSecretConfigured,
     webhookUrl: new URL(
-      `/api/webhooks/stripe/${user.id}/${mode}`,
+      modePath(mode, `/api/webhooks/stripe/${user.id}/${mode}`),
       request.url
     ).toString(),
     requiredEnvVars: getStripeRequiredEnvKeys(mode),

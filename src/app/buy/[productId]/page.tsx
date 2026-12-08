@@ -46,6 +46,8 @@ import {
   parseInitialCheckoutEmail,
 } from "@/lib/checkout-custom-data";
 import { getProductPublicPath } from "@/lib/product-paths";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 import { canSellExtraSeats } from "@/lib/extra-seats";
 import { ProductConfigurationPicker } from "@/components/ProductConfigurationPicker";
 import {
@@ -71,7 +73,11 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
   const baseProduct = await findProductByPublicIdentifier(productId);
   if (!baseProduct) notFound();
   const product = effectiveProduct(baseProduct, custom);
-  if (product.slug && productId === product.id && product.slug !== product.id) {
+  const wrongModeAddress = product.environment !== (await getRequestMode());
+  if (
+    wrongModeAddress ||
+    (product.slug && productId === product.id && product.slug !== product.id)
+  ) {
     redirect(buildProductSlugRedirectPath(product, resolvedSearchParams));
   }
   const isPreview = product.status !== "published";
@@ -184,7 +190,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
       >
         <Link
           className="flex min-w-0 items-center gap-2 text-sm font-medium"
-          href={`/s/${store.slug}`}
+          href={modePath(product.environment, `/s/${store.slug}`)}
           aria-label={`${store.name} store`}
         >
           {store.logoImageUrl ? (
@@ -209,7 +215,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
                 <div className="flex h-8 items-center">
                   <Link
                     className="flex flex-row items-end gap-2"
-                    href={`/s/${store.slug}`}
+                    href={modePath(product.environment, `/s/${store.slug}`)}
                     aria-label={`${store.name} store`}
                   >
                     {store.logoImageUrl && (

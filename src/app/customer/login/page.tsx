@@ -5,12 +5,17 @@ import { getCustomerSession } from "@/lib/customer-auth";
 import { CustomerLoginForm } from "./CustomerLoginForm";
 import type { CustomerLoginPageProps } from "./page.types";
 import { getCustomerAuthRedirectPath } from "@/lib/customer-auth-redirect";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 
 export default async function CustomerLoginPage({
   searchParams,
 }: CustomerLoginPageProps) {
   const query = await searchParams;
-  const nextPath = getCustomerAuthRedirectPath(query.next);
+  const nextPath = modePath(
+    await getRequestMode(),
+    getCustomerAuthRedirectPath(query.next),
+  );
   if (await getCustomerSession()) redirect(nextPath);
 
   return (

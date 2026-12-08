@@ -14,7 +14,8 @@ import { findUserByStoreSlug, listProductsByUser } from "@/lib/db";
 import { getPrimaryStore, getStoreById } from "@/lib/stores";
 import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import { listStorePages } from "@/lib/store-pages";
-import { resolveStorefrontEnvironment } from "@/lib/storefront-environment.utils";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 import { generateStorefrontMetadata } from "./page.utils";
 import type { StorefrontPageProps } from "./page.types";
 import clsx from "clsx";
@@ -33,11 +34,7 @@ export default async function StorefrontPage({
   const seller = await findUserByStoreSlug(slug);
   if (!seller) notFound();
   const viewer = await getSessionUser();
-  const environment = resolveStorefrontEnvironment(
-    seller.id,
-    seller.environment,
-    viewer?.id,
-  );
+  const environment = await getRequestMode();
   const [
     store,
     primaryStore,
@@ -68,8 +65,8 @@ export default async function StorefrontPage({
   );
   const isTestMode = environment === "sandbox";
   if (!store) notFound();
-  if (!renderPrimaryStore && store.id === primaryStore?.id) redirect("/");
-  const storefrontBasePath = getStorefrontBasePath(store, primaryStore);
+  if (!renderPrimaryStore && store.id === primaryStore?.id) redirect(modePath(environment, "/"));
+  const storefrontBasePath = getStorefrontBasePath(store, primaryStore, environment);
   const categoryProductOrder = await getCategoryProductOrder(
     categories.map((category) => category.id),
   );
@@ -196,7 +193,7 @@ export default async function StorefrontPage({
         )}
       </main>
 
-      <StoreSubscribeForm storeSlug={seller.storeSlug} />
+      <StoreSubscribeForm storeSlug={seller.storeSlug} mode={environment} />
       <StorefrontFooter
         pages={footerPages}
         basePath={storefrontBasePath}

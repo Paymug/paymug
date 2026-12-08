@@ -8,6 +8,7 @@ import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import { getAffiliateCommissionSummary } from "./affiliate-program.utils";
 import type { AffiliateProgramPageProps } from "./page.types";
 import { hasProFeature } from "@/lib/app-license";
+import { getRequestMode } from "@/lib/request-mode";
 
 export async function generateAffiliateProgramMetadata({
   params,
@@ -40,7 +41,7 @@ export async function buildAffiliateProgramMetadata(
   return buildPublicPageMetadata({
     title: `Join the ${store.name} Affiliate Program`,
     description,
-    canonicalPath: `${getStorefrontBasePath(store, primaryStore)}/affiliates`,
+    canonicalPath: `${getStorefrontBasePath(store, primaryStore, await getRequestMode())}/affiliates`,
     siteName: store.name,
     imageUrl: getStoreSocialImagePath(slug),
     imageAlt: `${store.name} affiliate program`,

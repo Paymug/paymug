@@ -11,6 +11,8 @@ import { sendStoreAffiliateRegisteredEmail } from "@/lib/store-notification-emai
 import { findUserById } from "@/lib/db";
 import { getStoreBySlug } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 import type { PublicAffiliateApplicationRouteContext } from "./route.types";
 import { getAffiliateSignupMetadata } from "./route.utils";
 import { requireProFeature } from "@/lib/pro-feature-access";
@@ -34,7 +36,7 @@ export async function POST(
   if (!store?.affiliatesEnabled) return jsonError("Not found", 404);
   const seller = await findUserById(store.userId);
   if (!seller) return jsonError("Not found", 404);
-  const environment = seller.environment;
+  const environment = await getRequestMode();
   const parsed = affiliateApplicationSchema.safeParse(await request.json());
   if (!parsed.success) {
     return jsonError(parsed.error.issues[0]?.message || "Invalid application");
@@ -72,11 +74,14 @@ export async function POST(
       code: existingApplication
         ? String(existingApplication.data.code || code)
         : code,
-      trackingPath: `/r/${store.slug}/${
-        existingApplication
-          ? String(existingApplication.data.code || code)
-          : code
-      }`,
+      trackingPath: modePath(
+        environment,
+        `/r/${store.slug}/${
+          existingApplication
+            ? String(existingApplication.data.code || code)
+            : code
+        }`,
+      ),
       about: parsed.data.about,
       websites: parsed.data.websites,
       socialLinks: parsed.data.socialLinks,

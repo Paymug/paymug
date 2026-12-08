@@ -26,6 +26,7 @@ import {
   getDashboardFeatureProRequirement,
   requireProFeature,
 } from "@/lib/pro-feature-access";
+import { modePath } from "@/lib/store-mode.utils";
 
 const featureScalarSchema = z.union([
   z.string(),
@@ -101,7 +102,7 @@ export async function POST(
           data: {
             ...parsed.data.data,
             storeId: user.activeStoreId,
-            trackingPath: `/r/${user.storeSlug}/${String(parsed.data.data?.code || "")}`,
+            trackingPath: modePath(user.environment, `/r/${user.storeSlug}/${String(parsed.data.data?.code || "")}`),
           },
         }
       : {

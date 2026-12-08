@@ -15,6 +15,7 @@ import { AppIcon } from "@/components/dashboard/Icon";
 import { isCustomerPortalNavItemActive } from "./customer-portal.utils";
 import type { CustomerPortalNavProps } from "./CustomerPortalNav.types";
 import Powered from "@/components/PoweredBy";
+import { modePath } from "@/lib/store-mode.utils";
 
 const navItems = [
   { href: "/customer", label: "Home", icon: Home01Icon },
@@ -54,6 +55,7 @@ export function CustomerPortalNav({
   customer,
   affiliateEnabled,
   branding,
+  mode = "live",
 }: CustomerPortalNavProps) {
   const pathname = usePathname();
   const customerNavItems = [...navItems, accountNavItem];
@@ -66,7 +68,7 @@ export function CustomerPortalNav({
       <aside className="sticky top-0 col-start-1 row-span-2 hidden h-dvh w-60 flex-col self-start bg-white lg:flex">
         <div className="flex h-[5.5rem] shrink-0 items-center px-6">
           <Link
-            href="/customer"
+            href={modePath(mode, "/customer")}
             className="flex min-w-0 items-center gap-2.5"
             aria-label={`${branding?.storeName || "Paymug"} customer portal`}
           >
@@ -91,7 +93,7 @@ export function CustomerPortalNav({
           {customerNavItems.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
-              href={href}
+              href={href === "/customer" ? modePath(mode, href) : href}
               className={`mb-1 flex min-h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition ${
                 isCustomerPortalNavItemActive(pathname, href)
                   ? "bg-[#f7f7f8] text-[#333]"
@@ -153,7 +155,7 @@ export function CustomerPortalNav({
       <header className="row-start-1 border-b border-[#e8e8ee] bg-white lg:hidden">
         <div className="flex h-14 items-center justify-between px-4">
           <Link
-            href="/customer"
+            href={modePath(mode, "/customer")}
             className="flex min-w-0 items-center gap-2"
             aria-label={`${branding?.storeName || "Paymug"} customer portal`}
           >
@@ -181,7 +183,7 @@ export function CustomerPortalNav({
           {visibleNavItems.map(({ href, label }) => (
             <Link
               key={href}
-              href={href}
+              href={href === "/customer" ? modePath(mode, href) : href}
               className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${
                 isCustomerPortalNavItemActive(pathname, href)
                   ? "bg-[#fff6d1] text-[#8a6800]"

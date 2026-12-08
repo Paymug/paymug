@@ -12,6 +12,8 @@ import { findUserById, listProductsByUser } from "@/lib/db";
 import { listStorePages } from "@/lib/store-pages";
 import { getPrimaryStore, getStoreBySlug } from "@/lib/stores";
 import { getStorefrontBasePath } from "@/lib/storefront-paths";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 import { AffiliateApplicationForm } from "./AffiliateApplicationForm";
 import { AffiliateEarningsCalculator } from "./AffiliateEarningsCalculator";
 import {
@@ -57,13 +59,13 @@ export default async function AffiliateProgramPage({
   }
   const seller = await findUserById(store.userId);
   if (!seller) notFound();
-  const environment = seller.environment;
+  const environment = await getRequestMode();
   const [allProducts, storePages, primaryStore] = await Promise.all([
     listProductsByUser(store.userId, store.id, environment),
     listStorePages(store.userId, store.id, environment),
     getPrimaryStore(),
   ]);
-  const storefrontBasePath = getStorefrontBasePath(store, primaryStore);
+  const storefrontBasePath = getStorefrontBasePath(store, primaryStore, environment);
   const products = allProducts.filter(
     (product) =>
       product.status === "published" && !product.hideFromStorefront,
@@ -119,7 +121,7 @@ export default async function AffiliateProgramPage({
               </Link>
             ))}
             <Link
-              href="/customer/login"
+              href={modePath(environment, "/customer/login")}
               className="text-sm font-semibold hover:text-[#9b7600]"
             >
               Customer portal
@@ -166,7 +168,7 @@ export default async function AffiliateProgramPage({
                 links become active.
               </p>
               <div className="mt-6">
-                <AffiliateApplicationForm storeSlug={store.slug} />
+                <AffiliateApplicationForm storeSlug={store.slug} mode={environment} />
               </div>
             </section>
           </div>

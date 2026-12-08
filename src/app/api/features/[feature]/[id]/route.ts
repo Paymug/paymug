@@ -29,6 +29,7 @@ import {
   getDashboardFeatureProRequirement,
   requireProFeature,
 } from "@/lib/pro-feature-access";
+import { modePath } from "@/lib/store-mode.utils";
 
 const featureScalarSchema = z.union([
   z.string(),
@@ -102,7 +103,7 @@ export async function PATCH(
           ...mergedInput,
           data: {
             ...mergedInput.data,
-            trackingPath: `/r/${user.storeSlug}/${String(mergedInput.data.code || "")}`,
+            trackingPath: modePath(user.environment, `/r/${user.storeSlug}/${String(mergedInput.data.code || "")}`),
           },
         }
       : mergedInput;

@@ -1,3 +1,4 @@
+import { modePath } from "./store-mode.utils";
 import type { Product } from "./types";
 
 export function getProductPublicIdentifier(
@@ -7,7 +8,10 @@ export function getProductPublicIdentifier(
 }
 
 export function getProductPublicPath(
-  product: Pick<Product, "id" | "slug">,
+  product: Pick<Product, "id" | "slug" | "environment">,
 ): string {
-  return `/buy/${encodeURIComponent(getProductPublicIdentifier(product))}`;
+  return modePath(
+    product.environment,
+    `/buy/${encodeURIComponent(getProductPublicIdentifier(product))}`,
+  );
 }

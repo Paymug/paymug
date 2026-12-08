@@ -37,6 +37,7 @@ export default async function StoreSettingsPage() {
         storeId={store.id}
         initialName={store.name}
         initialSlug={store.slug}
+        environment={user.environment}
         initialDomain={store.domain}
         initialIsPrimary={store.id === user.primaryStoreId}
         initialDescription={store.description}

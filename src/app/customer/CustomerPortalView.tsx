@@ -24,6 +24,7 @@ import {
 export function CustomerPortalView({
   customer,
   portal,
+  mode,
 }: CustomerPortalViewProps) {
   const browserTimeZone = useBrowserTimeZone();
   const [selectedPurchase, setSelectedPurchase] =
@@ -43,6 +44,7 @@ export function CustomerPortalView({
       <CustomerPortalFrame
         customer={customer}
         title="Customer portal"
+        mode={mode}
         affiliateEnabled={portal.affiliatesEnabled}
         branding={portal.branding}
       >

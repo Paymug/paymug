@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getPlugin } from "@/lib/payment-plugins/registry";
 import { getPluginSettings } from "@/lib/payment-plugins/settings";
 import { getTransferQrCode } from "@/lib/payment-plugins/transfer-qr";
@@ -28,6 +29,8 @@ import { resolveReturnUrl, returnUrlCustomKey } from "@/lib/return-url";
 import { getStoreById } from "@/lib/stores";
 import { AutoRedirect } from "./AutoRedirect";
 import { AutoRefresh } from "./AutoRefresh";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 
 type Props = {
   searchParams: Promise<{ orderId?: string }>;
@@ -63,6 +66,14 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
           Home
         </Link>
       </Shell>
+    );
+  }
+  if (order.environment !== (await getRequestMode())) {
+    redirect(
+      modePath(
+        order.environment,
+        `/checkout/success?orderId=${encodeURIComponent(order.id)}`,
+      ),
     );
   }
 
@@ -298,7 +309,7 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
           </a>
         )}
         <Link
-          href="/customer/login"
+          href={modePath(order.environment, "/customer/login")}
           className={`${buttonBaseClass} ${buttonVariantClasses.outline}`}
         >
           Open customer portal

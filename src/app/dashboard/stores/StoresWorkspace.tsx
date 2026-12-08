@@ -14,11 +14,13 @@ import type {
   StoresApiResponse,
   StoresWorkspaceProps,
 } from "./StoresWorkspace.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function StoresWorkspace({
   initialStores,
   activeStoreId,
   primaryStoreId,
+  environment,
 }: StoresWorkspaceProps) {
   const router = useRouter();
   const [stores, setStores] = useState(initialStores);
@@ -83,7 +85,7 @@ export function StoresWorkspace({
               </div>
               <p className="mt-4 font-semibold">{store.name}</p>
               <p className="mt-1 truncate text-sm text-muted">
-                {primary ? "/" : `/s/${store.slug}`}
+                {modePath(environment, primary ? "/" : `/s/${store.slug}`)}
               </p>
               <div className="mt-4">
                 <Button

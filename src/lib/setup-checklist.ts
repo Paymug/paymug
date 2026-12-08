@@ -296,7 +296,7 @@ export const getSetupChecklist = cache(
             complete: sandboxPaidOrder,
             required: false,
             actionLabel: "Open storefront",
-            href: "/",
+            href: "/sandbox",
             external: true,
           },
         ],

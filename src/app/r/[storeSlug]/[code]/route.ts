@@ -10,6 +10,8 @@ import { getStoreById } from "@/lib/stores";
 import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
 import type { AffiliateTrackingRouteContext } from "./route.types";
 import { hasProFeature } from "@/lib/app-license";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 
 export async function GET(
   req: Request,
@@ -18,11 +20,14 @@ export async function GET(
   const { storeSlug, code } = await params;
   const seller = await findUserByStoreSlug(storeSlug);
   const requestedDestination = new URL(req.url).searchParams.get("to");
-  const destination =
+  const environment = await getRequestMode();
+  const destination = modePath(
+    environment,
     requestedDestination?.startsWith("/") &&
-    !requestedDestination.startsWith("//")
+      !requestedDestination.startsWith("//")
       ? requestedDestination
-      : "/";
+      : "/",
+  );
 
   if (!(await hasProFeature("affiliates"))) {
     return NextResponse.redirect(
@@ -31,7 +36,7 @@ export async function GET(
   }
 
   if (!seller) {
-    return NextResponse.redirect(await getRuntimeAbsoluteUrl("/", req.url));
+    return NextResponse.redirect(await getRuntimeAbsoluteUrl(modePath(environment, "/"), req.url));
   }
 
   const store = await getStoreById(seller.activeStoreId, seller.id);
@@ -39,7 +44,7 @@ export async function GET(
     seller.id,
     code,
     seller.activeStoreId,
-    seller.environment
+    environment
   );
   if (!affiliate) {
     return NextResponse.redirect(

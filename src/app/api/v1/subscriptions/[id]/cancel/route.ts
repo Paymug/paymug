@@ -6,6 +6,7 @@ import {
 } from "@/lib/subscription-cancel";
 import { jsonError } from "@/lib/utils";
 import type { SubscriptionCancelRouteContext } from "./route.types";
+import { getRequestMode } from "@/lib/request-mode";
 
 /** Cancels the subscription at its payment provider. Idempotent. */
 export async function POST(
@@ -21,7 +22,7 @@ export async function POST(
     const subscription = await cancelSubscriptionForOwner({
       id,
       userId: user.id,
-      environment: user.environment,
+      environment: await getRequestMode(),
       source: "api",
       requestUrl: req.url,
     });

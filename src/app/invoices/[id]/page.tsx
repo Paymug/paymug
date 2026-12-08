@@ -10,6 +10,8 @@ import {
 } from "@/lib/invoices";
 import { PrintButton } from "../PrintButton";
 import { CopyPayLinkButton } from "../CopyPayLinkButton";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -46,11 +48,18 @@ export default async function InvoicePage({
     notFound();
   }
   const { invoice, role, payable } = access;
+  if (invoice.environment !== (await getRequestMode())) {
+    redirect(
+      modePath(invoice.environment, `/invoices/${encodeURIComponent(id)}`),
+    );
+  }
   const money = (cents: number) => formatMoney(cents, invoice.currency);
   const optionalMoney = (cents?: number) =>
     cents === undefined ? "—" : money(cents);
   const summary = getInvoiceSummary(invoice);
-  const backHref = role === "merchant" ? "/dashboard/orders" : "/customer#invoices";
+  const backHref = role === "merchant"
+    ? "/dashboard/orders"
+    : modePath(invoice.environment, "/customer#invoices");
 
   return (
     <main className="min-h-dvh bg-[#f7f7f8] px-4 py-8 text-[#27272f] print:bg-white print:p-0">

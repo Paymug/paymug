@@ -16,6 +16,7 @@ export default async function StoresPage() {
         initialStores={await listStoresByUser(user.id)}
         activeStoreId={user.activeStoreId}
         primaryStoreId={user.primaryStoreId}
+        environment={user.environment}
       />
     </div>
   );

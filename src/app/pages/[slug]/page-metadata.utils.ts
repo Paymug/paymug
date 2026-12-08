@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { getProductDescriptionPlainText } from "@/components/product-description.utils";
-import { getSessionUser } from "@/lib/auth";
 import { findUserById } from "@/lib/db";
 import { buildPublicPageMetadata } from "@/lib/public-page-metadata";
 import { findStorePageBySlug } from "@/lib/store-pages";
-import { resolveStorefrontEnvironment } from "@/lib/storefront-environment.utils";
+import { getRequestMode } from "@/lib/request-mode";
 import { getPrimaryStore } from "@/lib/stores";
 import type { PublicStorePageProps } from "./page.types";
 import { hasProFeature } from "@/lib/app-license";
@@ -18,16 +17,9 @@ export async function generatePublicStorePageMetadata({
   const { slug } = await params;
   const store = await getPrimaryStore();
   if (!store) return { title: "Page not found", robots: { index: false } };
-  const [viewer, seller] = await Promise.all([
-    getSessionUser(),
-    findUserById(store.userId),
-  ]);
+  const seller = await findUserById(store.userId);
   if (!seller) return { title: "Page not found", robots: { index: false } };
-  const environment = resolveStorefrontEnvironment(
-    store.userId,
-    seller.environment,
-    viewer?.id,
-  );
+  const environment = await getRequestMode();
   const page = await findStorePageBySlug(
     store.userId,
     store.id,

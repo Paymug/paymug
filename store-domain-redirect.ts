@@ -5,10 +5,7 @@ export async function getStoreDomainRedirect(
   database: D1Database,
 ): Promise<Response | null> {
   const requestUrl = new URL(request.url);
-  if (
-    requestUrl.pathname === "/api" ||
-    requestUrl.pathname.startsWith("/api/")
-  ) {
+  if (/^(\/sandbox)?\/api(\/|$)/.test(requestUrl.pathname)) {
     return null;
   }
 

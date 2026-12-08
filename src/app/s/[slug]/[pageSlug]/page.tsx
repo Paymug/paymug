@@ -11,7 +11,7 @@ import { hasProFeature } from "@/lib/app-license";
 import { getSessionUser } from "@/lib/auth";
 import { findUserById } from "@/lib/db";
 import { findStorePageBySlug, listStorePages } from "@/lib/store-pages";
-import { resolveStorefrontEnvironment } from "@/lib/storefront-environment.utils";
+import { getRequestMode } from "@/lib/request-mode";
 import { getPrimaryStore, getStoreBySlug } from "@/lib/stores";
 import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import type { ScopedPublicStorePageProps } from "./page.types";
@@ -36,11 +36,7 @@ export default async function ScopedPublicStorePage({
     hasProFeature("affiliates"),
   ]);
   if (!seller) notFound();
-  const environment = resolveStorefrontEnvironment(
-    store.userId,
-    seller.environment,
-    viewer?.id,
-  );
+  const environment = await getRequestMode();
   const [page, pages] = await Promise.all([
     findStorePageBySlug(store.userId, store.id, environment, pageSlug),
     listStorePages(store.userId, store.id, environment),
@@ -55,7 +51,7 @@ export default async function ScopedPublicStorePage({
   const footerPages = publishedPages.filter(
     (candidate) => candidate.navigation === "footer",
   );
-  const basePath = getStorefrontBasePath(store, primaryStore);
+  const basePath = getStorefrontBasePath(store, primaryStore, environment);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">

@@ -8,6 +8,7 @@ import { findUserById } from "./db";
 import { getActiveStoreForUser } from "./stores";
 import type { PublicUser, Store, User } from "./types";
 import { getRequiredRuntimeEnvValue } from "./runtime-env";
+import { getRequestMode } from "./request-mode";
 
 const COOKIE_NAME = "paymug_session";
 
@@ -101,7 +102,11 @@ export async function getSessionUserId(): Promise<string | null> {
 
 export async function getSessionUser(): Promise<PublicUser | null> {
   const apiKeyUserId = apiKeyUserContext.getStore();
-  if (apiKeyUserId) return loadPublicUser(apiKeyUserId);
+  if (apiKeyUserId) {
+    // API callers pick the mode with the address, not the dashboard switch.
+    const user = await loadPublicUser(apiKeyUserId);
+    return user && { ...user, environment: await getRequestMode() };
+  }
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;
   if (!token) return null;

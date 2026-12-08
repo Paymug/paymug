@@ -6,9 +6,11 @@ import type {
   StoreSubscribeFormProps,
   StoreSubscribeResponse,
 } from "./StoreSubscribeForm.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function StoreSubscribeForm({
   storeSlug,
+  mode,
 }: StoreSubscribeFormProps) {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
@@ -19,7 +21,7 @@ export function StoreSubscribeForm({
     event.preventDefault();
     setSaving(true);
     setError(null);
-    const response = await fetch(`/api/store/${storeSlug}/subscribe`, {
+    const response = await fetch(modePath(mode, `/api/store/${storeSlug}/subscribe`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email }),

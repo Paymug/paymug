@@ -10,7 +10,8 @@ import { VisitorAnalyticsTracker } from "@/components/VisitorAnalyticsTracker";
 import { getSessionUser } from "@/lib/auth";
 import { findUserById } from "@/lib/db";
 import { findStorePageBySlug, listStorePages } from "@/lib/store-pages";
-import { resolveStorefrontEnvironment } from "@/lib/storefront-environment.utils";
+import { getRequestMode } from "@/lib/request-mode";
+import { modePath } from "@/lib/store-mode.utils";
 import { getPrimaryStore } from "@/lib/stores";
 import { generatePublicStorePageMetadata } from "./page-metadata.utils";
 import type { PublicStorePageProps } from "./page.types";
@@ -30,11 +31,7 @@ export default async function PublicStorePage({
     findUserById(store.userId),
   ]);
   if (!seller) notFound();
-  const environment = resolveStorefrontEnvironment(
-    store.userId,
-    seller.environment,
-    viewer?.id,
-  );
+  const environment = await getRequestMode();
   const [page, pages, affiliatesUnlocked] = await Promise.all([
     findStorePageBySlug(store.userId, store.id, environment, slug),
     listStorePages(store.userId, store.id, environment),
@@ -59,7 +56,7 @@ export default async function PublicStorePage({
       />
       {environment === "sandbox" && <StoreTestModeRibbon />}
       <header className="mx-auto flex w-full max-w-5xl flex-col justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center">
-        <Link href="/" className="flex items-center gap-3">
+        <Link href={modePath(environment, "/")} className="flex items-center gap-3">
           {store.logoImageUrl ? (
             <img
               src={store.logoImageUrl}
@@ -74,6 +71,7 @@ export default async function PublicStorePage({
         <div className="flex items-center gap-2">
           <StorefrontNavigation
             pages={topPages}
+            basePath={modePath(environment, "/").replace(/^\/$/, "")}
             affiliatesEnabled={
               affiliatesUnlocked && store.affiliatesEnabled
             }
@@ -115,7 +113,8 @@ export default async function PublicStorePage({
           </div>
         </article>
       </main>
-      <StorefrontFooter pages={footerPages} />
+      <StorefrontFooter
+        basePath={modePath(environment, "/").replace(/^\/$/, "")} pages={footerPages} />
     </div>
   );
 }

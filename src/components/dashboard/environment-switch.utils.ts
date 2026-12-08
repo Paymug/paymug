@@ -8,8 +8,8 @@ export function getUnavailableEnvironmentMessage(
   environment: PayPalMode
 ): string {
   return environment === "live"
-    ? "Add your PayPal live credentials before enabling Live mode."
-    : "Add your PayPal sandbox credentials before enabling Test mode.";
+    ? "Payments are not set up for Live mode yet."
+    : "Payments are not set up for Test mode yet.";
 }
 
 export function getActiveEnvironmentError(

@@ -14,6 +14,7 @@ import {
   getDashboardFeatureProRequirement,
   requireProFeature,
 } from "@/lib/pro-feature-access";
+import { modePath } from "@/lib/store-mode.utils";
 
 const MAX_IMPORT_FILE_SIZE = 5 * 1024 * 1024;
 const MAX_IMPORT_ROWS = 5000;
@@ -76,7 +77,7 @@ export async function POST(req: Request, { params }: FeatureRouteContext) {
           usedAffiliateCodes
         );
         data.code = code;
-        data.trackingPath = `/r/${user.storeSlug}/${code}`;
+        data.trackingPath = modePath(user.environment, `/r/${user.storeSlug}/${code}`);
       }
       try {
         await createFeatureRecord(user.id, feature, {

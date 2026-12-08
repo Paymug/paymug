@@ -45,7 +45,7 @@ export function StoreTestModeRibbon() {
           >
             <header className="flex items-center justify-between border-b border-[#ededf2] px-5 py-4">
               <h2 id={titleId} className="text-lg font-semibold text-[#333]">
-                This store is in test mode
+                This is the test version of this store
               </h2>
               <button
                 type="button"

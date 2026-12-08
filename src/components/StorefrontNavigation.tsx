@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { StorefrontNavigationProps } from "./StorefrontMenus.types";
 import clsx from "clsx";
+import { isSandboxPath, modePath } from "@/lib/store-mode.utils";
 
 export function StorefrontNavigation({
   pages,
@@ -43,7 +44,7 @@ export function StorefrontNavigation({
         </Link>
       )}
       <Link
-        href="/customer/login"
+        href={modePath(isSandboxPath(basePath) ? "sandbox" : "live", "/customer/login")}
         className="text-sm font-medium text-foreground hover:text-accent-dark"
       >
         My Orders

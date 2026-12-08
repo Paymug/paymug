@@ -13,7 +13,7 @@ import { findUserById, listProductsByUser } from "@/lib/db";
 import { getCategoryProductOrder } from "@/lib/product-category-assignments";
 import { sortProductsByOrder } from "@/lib/product-order.utils";
 import { listStorePages } from "@/lib/store-pages";
-import { resolveStorefrontEnvironment } from "@/lib/storefront-environment.utils";
+import { getRequestMode } from "@/lib/request-mode";
 import { getPrimaryStore } from "@/lib/stores";
 import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import type { StoreCategoryPageProps } from "./StoreCategoryPage.types";
@@ -31,11 +31,7 @@ export async function StoreCategoryPage({
       hasProFeature("affiliates"),
     ]);
   if (!seller) return null;
-  const environment = resolveStorefrontEnvironment(
-    store.userId,
-    seller.environment,
-    viewer?.id,
-  );
+  const environment = await getRequestMode();
   const [allProducts, storePages, categoryProductOrder] = await Promise.all([
     listProductsByUser(store.userId, store.id, environment),
     listStorePages(store.userId, store.id, environment),
@@ -57,7 +53,7 @@ export async function StoreCategoryPage({
   const footerPages = publishedPages.filter(
     (page) => page.navigation === "footer",
   );
-  const basePath = getStorefrontBasePath(store, primaryStore);
+  const basePath = getStorefrontBasePath(store, primaryStore, environment);
   const isTestMode = environment === "sandbox";
 
   return (
@@ -119,7 +115,7 @@ export async function StoreCategoryPage({
           </p>
         )}
       </main>
-      <StoreSubscribeForm storeSlug={store.slug} />
+      <StoreSubscribeForm storeSlug={store.slug} mode={environment} />
       <StorefrontFooter pages={footerPages} basePath={basePath} />
     </div>
   );

@@ -43,6 +43,7 @@ import { ProductPaymentMethods } from "./ProductPaymentMethods";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ExtraSeatsEditor } from "./ExtraSeatsEditor";
 import { ProductConfigurationEditor } from "./ProductConfigurationEditor";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function ProductForm({
   product,
@@ -372,11 +373,14 @@ export function ProductForm({
       <div className="flex-1 min-w-0 lg:sticky lg:top-0 lg:self-start">
         <div className="p-6 sm:p-8">
           <Link
-            href={`/buy/${productPublicIdentifier}${
-              status === "published" && product?.environment === "live"
-                ? ""
-                : "?preview"
-            }`}
+            href={modePath(
+              product?.environment ?? "live",
+              `/buy/${productPublicIdentifier}${
+                status === "published" && product?.environment === "live"
+                  ? ""
+                  : "?preview"
+              }`,
+            )}
             target="_blank"
             className="absolute right-4 top-4 z-10 rounded-lg bg-white/90 px-3 py-2 text-sm font-medium text-accent-dark shadow-sm backdrop-blur hover:underline"
           >

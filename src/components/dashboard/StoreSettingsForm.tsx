@@ -19,11 +19,13 @@ import type {
   StoreSettingsResponse,
   StoreTransactionFeeSelection,
 } from "./StoreSettingsForm.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function StoreSettingsForm({
   storeId,
   initialName,
   initialSlug,
+  environment,
   initialDomain,
   initialIsPrimary,
   initialDescription,
@@ -179,7 +181,7 @@ export function StoreSettingsForm({
       <section className="relative min-h-full min-w-0 flex-1 lg:sticky lg:top-0 lg:self-start">
         <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
           <Link
-            href={isPrimary ? "/" : `/s/${slug}`}
+            href={modePath(environment, isPrimary ? "/" : `/s/${slug}`)}
             target="_blank"
             className="rounded-lg bg-white/90 px-3 py-2 text-sm font-medium text-accent-dark shadow-sm backdrop-blur hover:underline"
           >
@@ -320,7 +322,7 @@ export function StoreSettingsForm({
         <p className="text-sm text-muted">
           {isPrimary
             ? "Primary storefront: /. Published pages use /page-slug."
-            : `Storefront: /s/${slug || "my-store"}`}
+            : `Storefront: ${modePath(environment, `/s/${slug || "my-store"}`)}`}
         </p>
         <Input
           label="Store domain (optional)"

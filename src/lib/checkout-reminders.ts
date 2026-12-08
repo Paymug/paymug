@@ -25,6 +25,7 @@ export async function scheduleCheckoutReminder(
   const checkoutPath = getProductPublicPath({
     id: input.productId,
     slug: input.productSlug,
+    environment: input.environment,
   });
   const checkoutParams = new URLSearchParams();
   if (input.customAmount) checkoutParams.set("amount", input.customAmount);

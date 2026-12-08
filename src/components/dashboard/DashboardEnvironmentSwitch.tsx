@@ -15,7 +15,6 @@ import type {
 import {
   getActiveEnvironmentError,
   getNextEnvironment,
-  getUnavailableEnvironmentMessage,
 } from "./environment-switch.utils";
 
 export function DashboardEnvironmentSwitch({
@@ -47,11 +46,6 @@ export function DashboardEnvironmentSwitch({
     const nextEnvironment = getNextEnvironment(environment);
     setError(null);
 
-    if (!availability[nextEnvironment]) {
-      setError(getUnavailableEnvironmentMessage(nextEnvironment));
-      return;
-    }
-
     setSaving(true);
     try {
       const response = await fetch("/api/dashboard/environment", {
@@ -63,7 +57,7 @@ export function DashboardEnvironmentSwitch({
 
       if (!response.ok) {
         setError(
-          data.error || getUnavailableEnvironmentMessage(nextEnvironment)
+          data.error || "Could not switch environments. Please try again."
         );
         return;
       }

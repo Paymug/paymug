@@ -16,7 +16,7 @@ export function formatProductPageMoney(
 }
 
 export function buildProductSlugRedirectPath(
-  product: Pick<Product, "id" | "slug">,
+  product: Pick<Product, "id" | "slug" | "environment">,
   searchParams: CheckoutSearchParams,
 ): string {
   const query = new URLSearchParams();
