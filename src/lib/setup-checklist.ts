@@ -79,8 +79,8 @@ export const getSetupChecklist = cache(
     const plugin = getPaymentPlugin(selectedProvider);
     const [sandboxPlugin, livePlugin] = plugin
       ? await Promise.all([
-          getPluginStatus(plugin, "sandbox"),
-          getPluginStatus(plugin, "live"),
+          getPluginStatus(plugin, "sandbox", storeId),
+          getPluginStatus(plugin, "live", storeId),
         ])
       : [undefined, undefined];
     const builtIn =

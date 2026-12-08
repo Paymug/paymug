@@ -12,14 +12,9 @@ import {
 import { isSubscriptionProduct } from "@/lib/product-billing";
 import { sendStoreOrderPaymentEmail } from "@/lib/store-notification-emails";
 import { sendPurchaseConfirmationEmail } from "@/lib/transactional-emails";
-import type { Order } from "@/lib/types";
+import type { PluginOrderScope } from "./order.types";
 import { getGatewayName } from "./registry";
-
-interface PluginOrderScope {
-  provider: string;
-  userId: string;
-  environment: Order["environment"];
-}
+import { completeTransferSubscriptionOrder } from "./transfer-subscription";
 
 async function findPluginOrder(orderId: string, scope: PluginOrderScope) {
   const order = await findOrderById(orderId);
@@ -39,6 +34,14 @@ export async function completePluginOrder(
 ) {
   const order = await findPluginOrder(event.orderId, scope);
   if (!order) throw new Error("Order not found");
+  if (
+    order.status !== "refunded" &&
+    event.amount === order.amount &&
+    event.currency.toUpperCase() === order.currency.toUpperCase() &&
+    (await completeTransferSubscriptionOrder(order, requestUrl))
+  ) {
+    return order;
+  }
   if (order.status === "paid") {
     if (
       order.githubUsername &&

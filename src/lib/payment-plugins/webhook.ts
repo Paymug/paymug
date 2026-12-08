@@ -5,6 +5,7 @@ import { findFeatureRecordByDataValue } from "@/lib/feature-records";
 import { getPluginConnection } from "./host";
 import { completePluginOrder, failPluginOrder } from "./order";
 import { syncPluginSubscription } from "./subscription";
+import { completeTransfer } from "./transfer";
 
 export async function handlePluginWebhook(
   request: Request,
@@ -18,24 +19,28 @@ export async function handlePluginWebhook(
     return Response.json({ error: "Webhook is not configured" }, { status: 404 });
   }
   try {
-    const event = await connection.plugin.parseWebhook(connection.context, request);
+    const parsed = await connection.plugin.parseWebhook(connection.context, request);
     const scope = { provider, userId, environment: connection.context.mode };
-    if (event?.type === "paid") {
-      await completePluginOrder(event, scope, request.url);
-    } else if (event?.type === "failed") {
-      await failPluginOrder(event, scope);
-    } else if (event?.type === "subscription") {
-      const record = await findFeatureRecordByDataValue(
-        "subscriptions",
-        "pluginSubscriptionRef",
-        event.reference,
-        mode,
-        userId,
-      );
-      if (!record || record.data.pluginProvider !== provider) {
-        throw new Error("Subscription not found");
+    for (const event of [parsed ?? []].flat()) {
+      if (event.type === "paid") {
+        await completePluginOrder(event, scope, request.url);
+      } else if (event.type === "failed") {
+        await failPluginOrder(event, scope);
+      } else if (event.type === "transfer") {
+        await completeTransfer(event, scope, request.url);
+      } else {
+        const record = await findFeatureRecordByDataValue(
+          "subscriptions",
+          "pluginSubscriptionRef",
+          event.reference,
+          mode,
+          userId,
+        );
+        if (!record || record.data.pluginProvider !== provider) {
+          throw new Error("Subscription not found");
+        }
+        await syncPluginSubscription(record.id, request.url);
       }
-      await syncPluginSubscription(record.id, request.url);
     }
     return Response.json({ success: true });
   } catch (error) {

@@ -359,6 +359,38 @@ export function buildSubscriptionStatusEmail(
   };
 }
 
+export function buildTransferRenewalEmail(input: {
+  to: string;
+  storeName: string;
+  storeLogo?: string;
+  planName: string;
+  amount: number;
+  currency: string;
+  endsAt: string;
+  lastDay: boolean;
+  payUrl: string;
+}): TransactionalEmailContent {
+  const title = input.lastDay
+    ? `${input.planName} ends today`
+    : `${input.planName} is due for renewal`;
+  const layout = renderEmailLayout({
+    storeName: input.storeName,
+    storeLogo: input.storeLogo,
+    eyebrow: "Renew your subscription",
+    title,
+    intro:
+      "This subscription is not charged automatically. Pay by transfer to keep it going. If you already paid, you can ignore this email.",
+    rows: [
+      { label: "Plan", value: input.planName },
+      { label: "Amount", value: formatMoney(input.amount, input.currency) },
+      { label: "Ends", value: formatEmailDate(input.endsAt) },
+    ],
+    actionLabel: "Pay now",
+    actionUrl: input.payUrl,
+  });
+  return { to: input.to, subject: title, ...layout };
+}
+
 export function buildSubscriptionRenewalEmail(
   subscription: SubscriptionStatusEmailInput["subscription"],
   storeName: string,

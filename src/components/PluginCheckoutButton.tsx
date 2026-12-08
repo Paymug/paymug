@@ -40,7 +40,13 @@ export function PluginCheckoutButton({
         disabled={disabled || loading}
         onClick={checkout}
       >
-        {loading ? `Opening ${provider.name}…` : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`}
+        {provider.transfer
+          ? loading
+            ? "Opening…"
+            : "Continue"
+          : loading
+            ? `Opening ${provider.name}…`
+            : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`}
       </Button>
     </div>
   );

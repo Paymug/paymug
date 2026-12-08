@@ -1,11 +1,11 @@
 # Plugins
 
-Optional payment providers live here. PayPal and Stripe are built into the app. SePay is a plugin.
+Optional payment providers live here. PayPal and Stripe are built into the app. SePay, Wise and ApiPay are plugins.
 
 ## Add a provider
 
 1. Create `packages/plugin-<id>/src/index.ts` with a default export made by `definePaymentProvider`.
-2. Add `"<id>"` to `plugins` in `paymug.plugins.json`.
+2. Add `"<id>"` to `plugins` in `paymug.config.json`.
 3. Run `npm run plugins` (also runs before `dev` and `build`), then redeploy.
 
 A provider that is not listed is not part of the build.
@@ -18,6 +18,32 @@ A provider that is not listed is not part of the build.
 - `parseWebhook` must verify the sender and throw `WebhookSignatureError` when it is wrong.
 
 These rules keep plugins tidy. They are not a sandbox: list only code you trust.
+
+## Bank and other transfers
+
+Add `transfer` instead of `createCheckout` when the buyer sends money by hand.
+
+- `settings` lists what the seller fills in (bank details). Saved per store; checkout stays off until
+  the required fields are set. Never use it for secrets.
+- The app creates a pending order and shows `transfer.details`, the amount and a reference like `PM7KQ2M9XA`.
+- Optional `transfer.qrCode` returns a scan-to-pay image for the order page (ApiPay does).
+- `parseWebhook` verifies the sender and returns `{ type: "transfer", paymentId, amount, currency, reference }`
+  for each incoming payment, with all the text the payer could have typed in `reference`.
+- The app finds the order by that reference and marks it paid when the currency matches and the amount
+  covers the total. A smaller amount leaves the order pending with a note. Other payments are ignored.
+- Sellers can also open a pending order in Orders and use **Mark as paid**.
+
+Wise note: reading the statement needs an extra login check for accounts registered outside
+US, AU, NZ, SG, CA and MY, so automatic confirmation may not work there.
+
+## Subscriptions by transfer
+
+Add `transfer.renewals` and `REMINDER_DAYS_FIELD` to sell subscriptions without automatic charges.
+
+- Checkout makes a pending order, like a one-time transfer. Paying it starts the first period.
+- The five-minute cron emails a pay link on each reminder day (default: 3 days before and on the last day).
+- The day after the last day the subscription becomes `expired`. Paying the link still reactivates it.
+- Free trials are refused. Emails need `NEXT_PUBLIC_APP_URL` and `AUTH_SECRET`.
 
 ## Subscriptions
 

@@ -61,7 +61,7 @@ export async function changePluginSubscriptionState(
 }
 
 /** Cents the buyer agreed to pay for their nth charge. */
-function expectedAmount(record: FeatureRecord, paymentNumber: number) {
+export function expectedAmount(record: FeatureRecord, paymentNumber: number) {
   const periods = Number(record.data.discountPeriods || 0);
   const major =
     periods && paymentNumber <= periods

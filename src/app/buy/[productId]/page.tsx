@@ -151,11 +151,15 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
       : undefined;
   const plugin = getPaymentPlugin(store.paymentGateway);
   const pluginProvider =
-    plugin && (await isPluginReady(plugin.id, product.environment))
+    plugin &&
+    (await isPluginReady(plugin.id, product.environment, product.storeId))
       ? {
           id: plugin.id,
           name: plugin.name,
-          subscriptions: Boolean(plugin.subscriptions),
+          subscriptions: Boolean(
+            plugin.subscriptions || plugin.transfer?.renewals,
+          ),
+          transfer: Boolean(plugin.transfer),
         }
       : undefined;
   const initialPricing = calculateCheckoutPricing(product, 0, checkoutPrice);

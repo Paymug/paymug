@@ -41,6 +41,7 @@ import {
 } from "./orders.utils";
 import Link from "next/link";
 import { OrderActionsMenu } from "./OrderActionsMenu";
+import { PendingTransfers } from "./PendingTransfers";
 
 function StatusBadge({ status }: { status: DashboardOrderItem["status"] }) {
   return (
@@ -98,6 +99,12 @@ function OrderDetailDrawer({
             {order.environment === "sandbox" ? " · Test" : ""}
           </span>
         </div>
+
+        {order.timeline?.some((entry) => entry.transferReference) && (
+          <PendingTransfers
+            entries={order.timeline.filter((entry) => entry.transferReference)}
+          />
+        )}
 
         {order.status === "failed" && order.paymentFailureDetails && (
           <section className="rounded-xl border border-red-200 bg-red-50 px-4 py-3">

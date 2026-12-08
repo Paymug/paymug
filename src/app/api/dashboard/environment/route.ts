@@ -33,12 +33,12 @@ export async function POST(req: Request) {
       ? stripe
       : gateway === "paypal"
         ? paypal
-        : await isPluginReady(gateway, environment);
+        : await isPluginReady(gateway, environment, user.activeStoreId);
   if (!selectedConnection) {
     const label = environment === "live" ? "live" : "sandbox";
     const provider = getGatewayName(gateway);
     return jsonError(
-      `${provider} ${label} credentials are required before switching environments.`,
+      `${provider} ${label} setup must be finished before switching environments.`,
       409
     );
   }

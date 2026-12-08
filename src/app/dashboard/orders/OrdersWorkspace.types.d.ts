@@ -22,6 +22,8 @@ export interface DashboardOrderTimelineEntry {
   /** Origin website the customer arrived from. */
   source?: string;
   paymentFailureDetails?: string;
+  /** Set while a transfer order waits for money. */
+  transferReference?: string;
 }
 
 export interface DashboardOrderItem {
@@ -51,6 +53,7 @@ export interface DashboardOrderItem {
   createdAt: string;
   paidAt?: string;
   paymentFailureDetails?: string;
+  transferReference?: string;
   deliveryContent?: string;
   productFiles: ProductFile[];
   license?: DashboardOrderLicense;

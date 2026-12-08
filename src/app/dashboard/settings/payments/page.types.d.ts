@@ -1,5 +1,6 @@
 import type { PayPalMode } from "@/lib/types";
 import type { ReactNode } from "react";
+import type { PluginSettingField } from "@paymug/plugin-sdk";
 
 export interface PaymentProviderResponse {
   provider: string;
@@ -75,6 +76,9 @@ export interface PaymentSetupSectionProps {
 
 export interface PluginProviderStatus {
   connected: boolean;
+  envReady: boolean;
+  missingSettings: string[];
+  optionalEnvVars: string[];
   requiredEnvVars: string[];
   missingEnvVars: string[];
   webhookUrl: string;
@@ -86,8 +90,17 @@ export interface PluginProvider {
   label: string;
   sandbox: PluginProviderStatus;
   live: PluginProviderStatus;
+  fields: PluginSettingField[];
+  settings: Record<string, string>;
+  setupSteps: string[];
 }
 
 export interface PluginConnectionCardProps {
   status: PluginProviderStatus;
+  setupSteps: string[];
+}
+
+export interface PluginSettingsFormProps {
+  plugin: PluginProvider;
+  onSaved(): Promise<void>;
 }

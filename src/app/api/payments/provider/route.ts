@@ -5,16 +5,21 @@ import {
   getPluginWebhookPath,
 } from "@/lib/payment-plugins/host";
 import { getPaymentPlugin, listPaymentPlugins } from "@/lib/payment-plugins/registry";
+import { getPluginSettings } from "@/lib/payment-plugins/settings";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById, updateStore } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
 
-async function listPluginProviders(userId: string, requestUrl: string) {
+async function listPluginProviders(
+  userId: string,
+  storeId: string,
+  requestUrl: string
+) {
   return Promise.all(
     listPaymentPlugins().map(async (plugin) => {
       const [sandbox, live] = await Promise.all(
         (["sandbox", "live"] as const).map(async (mode) => ({
-          ...(await getPluginStatus(plugin, mode)),
+          ...(await getPluginStatus(plugin, mode, storeId)),
           webhookUrl: await getRuntimeAbsoluteUrl(
             getPluginWebhookPath(plugin.id, userId, mode),
             requestUrl
@@ -24,7 +29,16 @@ async function listPluginProviders(userId: string, requestUrl: string) {
       const label = plugin.currencies
         ? `${plugin.name} (${plugin.currencies.join(", ")})`
         : plugin.name;
-      return { id: plugin.id, name: plugin.name, label, sandbox, live };
+      return {
+        id: plugin.id,
+        name: plugin.name,
+        label,
+        sandbox,
+        live,
+        fields: plugin.settings || [],
+        settings: await getPluginSettings(plugin, storeId),
+        setupSteps: plugin.setupSteps || [],
+      };
     })
   );
 }
@@ -36,7 +50,7 @@ export async function GET(request: Request) {
   if (!store) return jsonError("Store not found", 404);
   return Response.json({
     provider: store.paymentGateway,
-    plugins: await listPluginProviders(user.id, request.url),
+    plugins: await listPluginProviders(user.id, store.id, request.url),
   });
 }
 

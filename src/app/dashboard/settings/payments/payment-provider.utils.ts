@@ -19,3 +19,21 @@ export async function savePaymentProvider(
   if (!response.ok) throw new Error(data.error || "Could not save payment provider");
   return data;
 }
+
+export async function savePluginSettings(
+  providerId: string,
+  settings: Record<string, string>
+) {
+  const response = await fetch(
+    `/api/payments/plugins/${encodeURIComponent(providerId)}/settings`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    }
+  );
+  if (!response.ok) {
+    const data = (await response.json()) as { error?: string };
+    throw new Error(data.error || "Could not save");
+  }
+}

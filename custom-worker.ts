@@ -6,6 +6,7 @@ import { generateBiweeklyAffiliatePayoutReports } from "./src/worker/affiliate-p
 import { processCheckoutReminders } from "./src/worker/checkout-reminders";
 import { processScheduledEmailCampaigns } from "./src/worker/email-campaigns";
 import { resumeStaleMigrationJobs } from "./src/worker/migration-resume";
+import { runTransferRenewals } from "./src/worker/transfer-renewals";
 import { getStoreDomainRedirect } from "./store-domain-redirect";
 
 export default {
@@ -29,6 +30,11 @@ export default {
           handler.fetch(request, env, context),
         ).then((result) => {
           console.info("Stalled migration jobs resumed", result);
+        }),
+        runTransferRenewals(env, (request) =>
+          handler.fetch(request, env, context),
+        ).then((result) => {
+          console.info("Transfer subscription reminders processed", result);
         }),
       ]),
     );

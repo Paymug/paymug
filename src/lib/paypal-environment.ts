@@ -22,8 +22,8 @@ export async function getPayPalEnvironmentState(
   const gateway = store?.paymentGateway || "paypal";
   if (gateway !== "paypal" && gateway !== "stripe") {
     const [sandbox, live] = await Promise.all([
-      isPluginReady(gateway, "sandbox"),
-      isPluginReady(gateway, "live"),
+      isPluginReady(gateway, "sandbox", storeId),
+      isPluginReady(gateway, "live", storeId),
     ]);
     return { active, availability: { sandbox, live } };
   }

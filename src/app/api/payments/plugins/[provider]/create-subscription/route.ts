@@ -18,6 +18,10 @@ import {
   getPluginWebhookPath,
 } from "@/lib/payment-plugins/host";
 import {
+  getPluginSettings,
+  missingPluginSettings,
+} from "@/lib/payment-plugins/settings";
+import {
   getProductBillingCadence,
   isSubscriptionProduct,
 } from "@/lib/product-billing";
@@ -101,9 +105,16 @@ export async function POST(
     if (!connection) {
       return jsonError("Seller has not configured this payment provider yet", 400);
     }
-    const subscriptions = connection.plugin.subscriptions;
-    if (!subscriptions) {
+    const { subscriptions, transfer } = connection.plugin;
+    if (!subscriptions && !transfer?.renewals) {
       return jsonError("This payment provider does not support subscriptions", 400);
+    }
+    if (transfer && product.trialDays > 0) {
+      return jsonError("Free trials are not available with bank transfer", 400);
+    }
+    const settings = await getPluginSettings(connection.plugin, product.storeId);
+    if (missingPluginSettings(connection.plugin, settings).length) {
+      return jsonError("Seller has not configured this payment provider yet", 400);
     }
     const mode = connection.context.mode;
 
@@ -131,6 +142,15 @@ export async function POST(
     }
     if (recurringTotal <= 0) {
       return jsonError("Subscription price must be greater than zero", 400);
+    }
+
+    const currency = product.currency.toUpperCase();
+    const unavailable = [pricing.total, recurringTotal]
+      .map((amount) => transfer?.unavailable?.(settings, { amount, currency }))
+      .find(Boolean);
+    if (unavailable) return jsonError(unavailable, 400);
+    if (transfer && pricing.total <= 0) {
+      return jsonError("The first payment must be greater than zero", 400);
     }
 
     const cookieJar = await cookies();
@@ -193,6 +213,7 @@ export async function POST(
         source: "product_checkout",
         pluginProvider: provider,
         orderId,
+        ...(transfer ? { transferRenewal: true, pendingOrderId: orderId } : {}),
       },
     });
 
@@ -206,26 +227,39 @@ export async function POST(
           req.url
         ),
       ]);
-      const session = await subscriptions.createCheckout(connection.context, {
-        recordId: record.id,
-        productName: product.name,
-        amount: recurringTotal,
-        introductory: discountPeriods
-          ? { amount: pricing.total, periods: discountPeriods }
-          : undefined,
-        currency: product.currency,
-        interval: { unit: cadence.unit, count: cadence.count },
-        trialDays: product.trialDays,
-        customerEmail: parsed.data.customerEmail,
-        customerName: parsed.data.customerName,
-        successUrl,
-        cancelUrl,
-        webhookUrl,
-      });
-      record =
-        (await updateFeatureRecord(record.id, product.userId, {
-          data: { ...record.data, pluginSubscriptionRef: session.reference },
-        })) || record;
+      // Transfers have no hosted page: the order page shows where to send money.
+      let session;
+      if (subscriptions) {
+        const hosted = await subscriptions.createCheckout(connection.context, {
+          recordId: record.id,
+          productName: product.name,
+          amount: recurringTotal,
+          introductory: discountPeriods
+            ? { amount: pricing.total, periods: discountPeriods }
+            : undefined,
+          currency: product.currency,
+          interval: { unit: cadence.unit, count: cadence.count },
+          trialDays: product.trialDays,
+          customerEmail: parsed.data.customerEmail,
+          customerName: parsed.data.customerName,
+          successUrl,
+          cancelUrl,
+          webhookUrl,
+        });
+        record =
+          (await updateFeatureRecord(record.id, product.userId, {
+            data: { ...record.data, pluginSubscriptionRef: hosted.reference },
+          })) || record;
+        session = hosted;
+      } else {
+        session = {
+          url: await getRuntimeAbsoluteUrl(
+            `/checkout/success?orderId=${encodeURIComponent(orderId)}`,
+            req.url
+          ),
+          fields: undefined,
+        };
+      }
       await createPendingSubscriptionOrder({
         orderId,
         product,

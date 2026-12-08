@@ -7,11 +7,12 @@ import type {
 import { readEnvValue } from "@/lib/payment-credentials";
 import type { PayPalMode } from "@/lib/types";
 import { getPaymentPlugin } from "./registry";
+import { getPluginSettings, missingPluginSettings } from "./settings";
 
 async function readPluginEnv(plugin: PaymentProviderPlugin, mode: PayPalMode) {
-  const { required, webhook } = plugin.env[mode];
+  const { required, webhook, optional = [] } = plugin.env[mode];
   const entries = await Promise.all(
-    [...required, ...webhook].map(
+    [...required, ...webhook, ...optional].map(
       async (key) => [key, await readEnvValue(key)] as const,
     ),
   );
@@ -53,23 +54,34 @@ export function getPluginWebhookPath(
 export async function getPluginStatus(
   plugin: PaymentProviderPlugin,
   mode: PayPalMode,
+  storeId?: string,
 ) {
-  const { missing, missingWebhook } = await readPluginEnv(plugin, mode);
+  const [{ missing, missingWebhook }, settings] = await Promise.all([
+    readPluginEnv(plugin, mode),
+    getPluginSettings(plugin, storeId),
+  ]);
+  const missingSettings = missingPluginSettings(plugin, settings);
   return {
-    connected: missing.length === 0,
+    envReady: missing.length === 0,
+    connected: missing.length === 0 && missingSettings.length === 0,
     webhookReady: missing.length === 0 && missingWebhook.length === 0,
     requiredEnvVars: [...plugin.env[mode].required, ...plugin.env[mode].webhook],
     missingEnvVars: [...missing, ...missingWebhook],
+    missingSettings,
+    optionalEnvVars: plugin.env[mode].optional || [],
   };
 }
 
-/** False when the plugin is not in this build or its credentials are missing. */
+/** False when the plugin is not in this build or its setup is unfinished. */
 export async function isPluginReady(
   gateway: string,
   mode: PayPalMode,
+  storeId?: string,
 ): Promise<boolean> {
   const plugin = getPaymentPlugin(gateway);
-  return plugin ? (await getPluginStatus(plugin, mode)).connected : false;
+  return plugin
+    ? (await getPluginStatus(plugin, mode, storeId)).connected
+    : false;
 }
 
 export async function getPluginConnection(id: string, mode: PayPalMode) {

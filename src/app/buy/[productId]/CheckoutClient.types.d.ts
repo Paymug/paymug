@@ -32,7 +32,12 @@ export interface CheckoutClientProps {
   paypalClientId?: string;
   stripeEnabled: boolean;
   /** Set when the store sells through a ready payment provider plugin. */
-  pluginProvider?: { id: string; name: string; subscriptions: boolean };
+  pluginProvider?: {
+    id: string;
+    name: string;
+    subscriptions: boolean;
+    transfer: boolean;
+  };
   mode: "sandbox" | "live";
   currency: string;
   /** Recurring product subscription checkout. */

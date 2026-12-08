@@ -83,6 +83,68 @@ export interface SubscriptionSupport {
   ): Promise<void>;
 }
 
+/**
+ * A value the seller types on the Payments settings page, saved per store.
+ * For things buyers may see, such as bank details. Secrets stay in `env`.
+ */
+export interface PluginSettingField {
+  key: string;
+  label: string;
+  required?: boolean;
+  placeholder?: string;
+  help?: string;
+}
+
+export type PluginSettings = Readonly<Record<string, string>>;
+
+/** For transfer providers that sell subscriptions: add to `settings`. */
+export const REMINDER_DAYS_FIELD: PluginSettingField = {
+  key: "reminderDays",
+  label: "Renewal reminder days",
+  placeholder: "3, 0",
+  help: "Days before a subscription ends to email the pay link. 0 is the last day. Empty means 3, 0.",
+};
+
+export const MAX_REMINDER_DAYS = 60;
+
+export function parseReminderDays(value: string | undefined): number[] {
+  const days = (value || "")
+    .split(",")
+    .filter((part) => part.trim())
+    .map(Number)
+    .filter(
+      (day) => Number.isInteger(day) && day >= 0 && day <= MAX_REMINDER_DAYS,
+    );
+  return days.length ? [...new Set(days)] : [3, 0];
+}
+
+/** Bank or similar transfers: the buyer pays by hand from the order page. */
+export interface TransferSupport {
+  /** Return a message when these settings cannot take this payment. */
+  unavailable?(
+    settings: PluginSettings,
+    total: { amount: number; currency: string },
+  ): string | undefined;
+  /** Where to send the money. The app adds the amount and the reference. */
+  details(settings: PluginSettings): Array<{ label: string; value: string }>;
+  /**
+   * Image of a scan-to-pay code that already holds the amount and reference.
+   * Must be an HTTPS address on `allowedHosts`. The app asks once per order.
+   */
+  qrCode?(
+    context: PaymentProviderContext,
+    settings: PluginSettings,
+    payment: { amount: number; currency: string; reference: string },
+  ): Promise<string | undefined>;
+  /**
+   * Set to sell subscriptions. Nothing is charged automatically: the app emails
+   * a pay link on these days before each period ends.
+   */
+  renewals?: {
+    reminderDays(settings: PluginSettings): number[];
+  };
+}
+
 export type PaymentWebhookEvent =
   | {
       type: "paid";
@@ -94,6 +156,18 @@ export type PaymentWebhookEvent =
       customerName?: string;
     }
   | { type: "failed"; orderId: string; message: string; details?: unknown }
+  /**
+   * Money arrived by transfer. The app finds the order by the reference it
+   * gave the buyer, so pass along every piece of text the payer could have typed.
+   */
+  | {
+      type: "transfer";
+      paymentId: string;
+      /** Hundredths of the currency unit. */
+      amount: number;
+      currency: string;
+      reference: string;
+    }
   /** Anything changed on a subscription: start, renewal, failure, cancel. */
   | { type: "subscription"; reference: string };
 
@@ -102,17 +176,31 @@ export interface PaymentProviderDefinition {
   id: string;
   name: string;
   /** `required` enables checkout; `webhook` is also needed to receive events. */
-  env: Record<PaymentMode, { required: string[]; webhook: string[] }>;
+  env: Record<
+    PaymentMode,
+    {
+      required: string[];
+      webhook: string[];
+      /** Extras that switch on more features. */
+      optional?: string[];
+    }
+  >;
   /** Hosts `context.fetch` may call. */
   allowedHosts: string[];
   /** Leave out when any currency works. */
   currencies?: string[];
   /** Return a message when this total cannot be charged. */
   checkAmount?(amount: number, currency: string): string | undefined;
-  createCheckout(
+  /** Seller-filled values. Checkout stays off until the required ones are set. */
+  settings?: PluginSettingField[];
+  /** Short instructions shown to the seller next to the webhook URL. */
+  setupSteps?: string[];
+  /** Hosted payment page. A provider has this or `transfer`. */
+  createCheckout?(
     context: PaymentProviderContext,
     input: CheckoutInput,
   ): Promise<CheckoutSession>;
+  transfer?: TransferSupport;
   /**
    * Verify the sender first and throw `WebhookSignatureError` when it is wrong.
    * Return null for events that need no action.
@@ -120,7 +208,7 @@ export interface PaymentProviderDefinition {
   parseWebhook(
     context: PaymentProviderContext,
     request: Request,
-  ): Promise<PaymentWebhookEvent | null>;
+  ): Promise<PaymentWebhookEvent | PaymentWebhookEvent[] | null>;
   /** Leave out when the provider only takes one-time payments. */
   subscriptions?: SubscriptionSupport;
 }
@@ -132,5 +220,8 @@ export class WebhookSignatureError extends Error {}
 export function definePaymentProvider(
   definition: PaymentProviderDefinition,
 ): PaymentProviderPlugin {
+  if (Boolean(definition.createCheckout) === Boolean(definition.transfer)) {
+    throw new Error(`${definition.id} needs createCheckout or transfer, not both`);
+  }
   return Object.freeze({ ...definition });
 }

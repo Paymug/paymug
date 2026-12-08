@@ -123,7 +123,7 @@ export default async function DashboardPage({
       ? Boolean(paypal)
       : gateway === "stripe"
         ? Boolean(stripe)
-        : await isPluginReady(gateway, user.environment);
+        : await isPluginReady(gateway, user.environment, user.activeStoreId);
   // Bucket everything by the user's local day and hour.
   const orders = shiftToWallClock(rawOrders, timeZone);
   const subscriptions = shiftToWallClock(rawSubscriptions, timeZone);

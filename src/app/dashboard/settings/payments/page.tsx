@@ -6,6 +6,7 @@ import { Alert, Select, Spinner } from "@/components/ui";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import type { PaymentProviderResponse, PluginProvider } from "./page.types";
 import { PluginConnectionCard } from "./PluginConnectionCard";
+import { PluginSettingsForm } from "./PluginSettingsForm";
 import { PayPalConnectionCard } from "./PayPalConnectionCard";
 import { StripeConnectionCard } from "./StripeConnectionCard";
 import { PaymentSetupSection } from "./PaymentSetupSection";
@@ -108,6 +109,12 @@ export default function PaymentsPage() {
     }
   }
 
+  const reloadPlugins = useCallback(async () => {
+    const data = await fetchPaymentProvider();
+    setPlugins(data.plugins || []);
+    router.refresh();
+  }, [router]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-muted">
@@ -127,8 +134,16 @@ export default function PaymentsPage() {
   const liveComplete = builtIn
     ? Boolean(connectionStatus[liveStatusKey])
     : Boolean(plugin?.live.connected);
-  const completedSteps = 1 + Number(sandboxComplete) + Number(liveComplete);
-  const progress = Math.round((completedSteps / 3) * 100);
+  const hasSettings = Boolean(plugin?.fields.length);
+  const settingsComplete =
+    hasSettings && plugin?.sandbox.missingSettings.length === 0;
+  const totalSteps = hasSettings ? 4 : 3;
+  const completedSteps =
+    1 +
+    Number(settingsComplete) +
+    Number(sandboxComplete) +
+    Number(liveComplete);
+  const progress = Math.round((completedSteps / totalSteps) * 100);
 
   return (
     <div className={`${dashboardPageClass} !max-w-xl pb-12`}>
@@ -148,7 +163,7 @@ export default function PaymentsPage() {
         <div className="mx-auto mt-7 max-w-xl">
           <div className="flex items-center justify-between text-sm">
             <span className="font-medium text-[#333]">
-              {completedSteps} of 3 steps complete
+              {completedSteps} of {totalSteps} steps complete
             </span>
             <span className="font-semibold text-accent-hover">{progress}%</span>
           </div>
@@ -213,8 +228,20 @@ export default function PaymentsPage() {
           )}
         </PaymentSetupSection>
 
+        {plugin && hasSettings && (
+          <PaymentSetupSection
+            stepNumber={2}
+            title={`${providerLabel} payment details`}
+            description="Where buyers send money. Required before you can sell."
+            complete={settingsComplete}
+            defaultOpen={!settingsComplete}
+          >
+            <PluginSettingsForm plugin={plugin} onSaved={reloadPlugins} />
+          </PaymentSetupSection>
+        )}
+
         <PaymentSetupSection
-          stepNumber={2}
+          stepNumber={hasSettings ? 3 : 2}
           title={`${providerLabel} sandbox`}
           description="Test checkout and webhook delivery safely."
           complete={sandboxComplete}
@@ -231,17 +258,20 @@ export default function PaymentsPage() {
               onStatusChange={onStripeSandboxStatusChange}
             />
           ) : plugin ? (
-            <PluginConnectionCard status={plugin.sandbox} />
+            <PluginConnectionCard
+              status={plugin.sandbox}
+              setupSteps={plugin.setupSteps}
+            />
           ) : (
             <p className="text-sm text-muted">
               This provider is not part of this build. Add it to
-              paymug.plugins.json and redeploy.
+              paymug.config.json and redeploy.
             </p>
           )}
         </PaymentSetupSection>
 
         <PaymentSetupSection
-          stepNumber={3}
+          stepNumber={hasSettings ? 4 : 3}
           title={`${providerLabel} live`}
           description="Accept production payments from customers."
           complete={liveComplete}
@@ -257,11 +287,14 @@ export default function PaymentsPage() {
               onStatusChange={onStripeLiveStatusChange}
             />
           ) : plugin ? (
-            <PluginConnectionCard status={plugin.live} />
+            <PluginConnectionCard
+              status={plugin.live}
+              setupSteps={plugin.setupSteps}
+            />
           ) : (
             <p className="text-sm text-muted">
               This provider is not part of this build. Add it to
-              paymug.plugins.json and redeploy.
+              paymug.config.json and redeploy.
             </p>
           )}
         </PaymentSetupSection>

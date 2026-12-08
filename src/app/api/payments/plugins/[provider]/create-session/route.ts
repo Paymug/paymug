@@ -14,6 +14,10 @@ import {
   getPluginConnection,
   getPluginWebhookPath,
 } from "@/lib/payment-plugins/host";
+import {
+  getPluginSettings,
+  missingPluginSettings,
+} from "@/lib/payment-plugins/settings";
 import { notifyInvoiceCreated } from "@/lib/notification-events";
 import { isSubscriptionProduct } from "@/lib/product-billing";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
@@ -81,6 +85,10 @@ export async function POST(
       return jsonError("Seller has not configured this payment provider yet", 400);
     }
     const { plugin, context } = connection;
+    const settings = await getPluginSettings(plugin, product.storeId);
+    if (missingPluginSettings(plugin, settings).length) {
+      return jsonError("Seller has not configured this payment provider yet", 400);
+    }
     const currency = product.currency.toUpperCase();
     if (plugin.currencies && !plugin.currencies.includes(currency)) {
       return jsonError(
@@ -120,7 +128,12 @@ export async function POST(
     if (pricing.total === 0) {
       return jsonError("This purchase is free and does not require payment", 400);
     }
-    const amountError = plugin.checkAmount?.(pricing.total, currency);
+    const amountError =
+      plugin.checkAmount?.(pricing.total, currency) ||
+      plugin.transfer?.unavailable?.(settings, {
+        amount: pricing.total,
+        currency,
+      });
     if (amountError) return jsonError(amountError, 400);
     if (parsed.data.marketingOptIn) {
       await subscribeCheckoutCustomer(
@@ -183,17 +196,20 @@ export async function POST(
       getPluginWebhookPath(provider, product.userId, context.mode),
       request.url
     );
-    const session = await plugin.createCheckout(context, {
-      orderId: order.id,
-      productName: product.name,
-      amount: pricing.total,
-      currency: product.currency,
-      customerEmail: parsed.data.customerEmail,
-      customerName: parsed.data.customerName,
-      successUrl,
-      cancelUrl,
-      webhookUrl,
-    });
+    // Transfers have no hosted page: the order page shows where to send money.
+    const session = plugin.createCheckout
+      ? await plugin.createCheckout(context, {
+          orderId: order.id,
+          productName: product.name,
+          amount: pricing.total,
+          currency: product.currency,
+          customerEmail: parsed.data.customerEmail,
+          customerName: parsed.data.customerName,
+          successUrl,
+          cancelUrl,
+          webhookUrl,
+        })
+      : { url: successUrl, fields: undefined };
     await notifyInvoiceCreated(order);
     return Response.json({
       orderId: order.id,

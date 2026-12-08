@@ -1,4 +1,8 @@
 import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { getPluginSettings } from "@/lib/payment-plugins/settings";
+import { getTransferQrCode } from "@/lib/payment-plugins/transfer-qr";
+import { getTransferReference } from "@/lib/payment-plugins/transfer";
+import { Alert } from "@/components/ui";
 import { LocalDateTime } from "@/components/LocalDateTime";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -23,6 +27,7 @@ import { resolveProductRedirectUrl } from "@/lib/product-redirect-url";
 import { resolveReturnUrl, returnUrlCustomKey } from "@/lib/return-url";
 import { getStoreById } from "@/lib/stores";
 import { AutoRedirect } from "./AutoRedirect";
+import { AutoRefresh } from "./AutoRefresh";
 
 type Props = {
   searchParams: Promise<{ orderId?: string }>;
@@ -74,7 +79,52 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
     );
   }
 
-  if (order.status === "pending" && getPaymentPlugin(order.gateway)) {
+  const plugin = getPaymentPlugin(order.gateway);
+  if (order.status === "pending" && plugin?.transfer) {
+    const settings = await getPluginSettings(plugin, order.storeId);
+    const qrCode = await getTransferQrCode(plugin, order, settings);
+    return (
+      <Shell>
+        <h1 className="text-2xl font-bold">Complete your purchase</h1>
+        <p className="mt-2 text-muted">
+          Send the transfer below to pay for {order.productName}.
+        </p>
+        {qrCode && (
+          <div className="mt-6 flex flex-col items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={qrCode}
+              alt="Bank transfer QR code"
+              className="w-64 max-w-full rounded-xl border border-border"
+            />
+            <p className="text-sm text-muted">
+              Scan with your banking app, or enter the details below.
+            </p>
+          </div>
+        )}
+        <div className={`${cardClass} mt-6 w-full p-5 text-left`}>
+          <Row label="Amount" value={formatMoney(order.amount, order.currency)} />
+          <Row label="Reference" value={getTransferReference(order.id)} />
+          {plugin.transfer.details(settings).map(({ label, value }) => (
+            <Row key={label} label={label} value={value} />
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          Send the exact amount and put the reference in the payment reference
+          field, otherwise the payment cannot be matched. Keep this page&apos;s
+          link: it updates once the money arrives.
+        </p>
+        {order.paymentFailureDetails && (
+          <div className="mt-4 w-full text-left">
+            <Alert>{order.paymentFailureDetails}</Alert>
+          </div>
+        )}
+        <AutoRefresh seconds={15} />
+      </Shell>
+    );
+  }
+
+  if (order.status === "pending" && plugin) {
     return (
       <Shell>
         <PendingConfirmationClient productName={order.productName} />

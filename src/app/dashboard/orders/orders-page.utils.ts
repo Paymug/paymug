@@ -2,6 +2,8 @@ import { findCustomerByEmail } from "@/lib/customer-accounts";
 import { resolveCustomerAvatarUrl } from "@/lib/customer-avatar";
 import { listFeatureRecords } from "@/lib/feature-records";
 import type { Order } from "@/lib/types";
+import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { getTransferReference } from "@/lib/payment-plugins/transfer";
 import { getLicenseEntitlementSummary } from "@/lib/license-entitlements";
 import { getOrderCustomerOrigin } from "@/lib/customer-origin.utils";
 import type { OriginVisit } from "@/lib/customer-origin.types";
@@ -57,6 +59,7 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
         gateway: order.gateway,
         source: order.source,
         paymentFailureDetails: order.paymentFailureDetails,
+        transferReference: order.transferReference,
       }));
       merged.push({ ...representative, orderCount: current.length, timeline });
       current = [];
@@ -161,6 +164,10 @@ export async function buildDashboardOrderItems(
       createdAt: order.createdAt,
       paidAt: order.paidAt,
       paymentFailureDetails: order.paymentFailureDetails ?? undefined,
+      transferReference:
+        order.status === "pending" && getPaymentPlugin(order.gateway)?.transfer
+          ? getTransferReference(order.id)
+          : undefined,
       deliveryContent:
         order.status === "paid" ? order.deliveryContent : undefined,
       productFiles: order.status === "paid" ? order.productFiles : [],
