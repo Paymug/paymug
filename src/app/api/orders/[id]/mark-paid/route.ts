@@ -1,7 +1,7 @@
 import { getSessionUser } from "@/lib/auth";
 import { findOrderById } from "@/lib/db";
 import { completePluginOrder } from "@/lib/payment-plugins/order";
-import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { getPlugin } from "@/lib/payment-plugins/registry";
 import { jsonError } from "@/lib/utils";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -13,7 +13,7 @@ export async function POST(request: Request, ctx: Ctx) {
   const { id } = await ctx.params;
   const order = await findOrderById(id);
   if (!order || order.userId !== user.id) return jsonError("Not found", 404);
-  if (!getPaymentPlugin(order.gateway)?.transfer) {
+  if (!getPlugin(order.gateway, "payment")?.transfer) {
     return jsonError("Only transfer orders can be marked as paid", 409);
   }
   if (order.status !== "pending") {

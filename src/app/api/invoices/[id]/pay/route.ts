@@ -4,7 +4,7 @@ import { findOrderById } from "@/lib/db";
 import { getInvoicePayPath, isInvoicePayable } from "@/lib/invoices";
 import { getStripeCredentials } from "@/lib/payment-credentials";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
-import { retrieveStripeCheckoutSession } from "@/lib/stripe";
+import { retrieveStripeCheckoutSession } from "@paymug/plugin-stripe/api";
 
 /** Sends the customer to the gateway page that settles an unpaid invoice. */
 export async function GET(

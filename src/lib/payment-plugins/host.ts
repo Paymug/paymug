@@ -3,10 +3,11 @@ import "server-only";
 import type {
   PaymentProviderContext,
   PaymentProviderPlugin,
+  PluginType,
 } from "@paymug/plugin-sdk";
 import { readEnvValue } from "@/lib/payment-credentials";
 import type { PayPalMode } from "@/lib/types";
-import { getPaymentPlugin } from "./registry";
+import { getPlugin } from "./registry";
 import { getPluginSettings, missingPluginSettings } from "./settings";
 
 async function readPluginEnv(plugin: PaymentProviderPlugin, mode: PayPalMode) {
@@ -77,16 +78,17 @@ export async function isPluginReady(
   gateway: string,
   mode: PayPalMode,
   storeId?: string,
+  type?: PluginType,
 ): Promise<boolean> {
-  const plugin = getPaymentPlugin(gateway);
+  const plugin = getPlugin(gateway, type);
   return plugin
     ? (await getPluginStatus(plugin, mode, storeId)).connected
     : false;
 }
 
 export async function getPluginConnection(id: string, mode: PayPalMode) {
-  const plugin = getPaymentPlugin(id);
-  if (!plugin) return undefined;
+  const plugin = getPlugin(id, "payment");
+  if (!plugin || plugin.builtIn) return undefined;
   const { env, missing, missingWebhook } = await readPluginEnv(plugin, mode);
   if (missing.length) return undefined;
   const context: PaymentProviderContext = Object.freeze({

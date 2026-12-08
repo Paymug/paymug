@@ -1,3 +1,4 @@
+import { isCheckoutMethodAllowed } from "@/lib/payment-methods";
 import { cookies } from "next/headers";
 import { noteResubscribeStarted, resolveResubscribe } from "@/lib/lemonsqueezy/resubscribe.server";
 import { effectiveProduct } from "@/lib/product-variants";
@@ -97,8 +98,8 @@ export async function POST(
     const checkoutPrice = configuration.price;
 
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== provider) {
-      return jsonError("This payment provider is not enabled for this store", 409);
+    if (!store || !(await isCheckoutMethodAllowed(product, store, provider, req.headers))) {
+      return jsonError("This payment provider is not available for this purchase", 409);
     }
 
     const connection = await getPluginConnection(provider, product.environment);

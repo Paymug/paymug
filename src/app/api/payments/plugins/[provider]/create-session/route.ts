@@ -1,3 +1,4 @@
+import { isCheckoutMethodAllowed } from "@/lib/payment-methods";
 import { cookies } from "next/headers";
 import { effectiveProduct } from "@/lib/product-variants";
 import { z } from "zod";
@@ -77,8 +78,8 @@ export async function POST(
     assertSeatAddOnOrder(seatAddOn, configuration, parsed.data.customerEmail);
     const checkoutPrice = configuration.price;
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== provider) {
-      return jsonError("This payment provider is not enabled for this store", 409);
+    if (!store || !(await isCheckoutMethodAllowed(product, store, provider, request.headers))) {
+      return jsonError("This payment provider is not available for this purchase", 409);
     }
     const connection = await getPluginConnection(provider, product.environment);
     if (!connection) {

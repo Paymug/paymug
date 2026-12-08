@@ -4,7 +4,7 @@ import { findFeatureRecord, updateFeatureRecord } from "./feature-records";
 import { notifySubscriptionUpdated } from "./notification-events";
 import { getStripeCredentials } from "./payment-credentials";
 import { changePayPalSubscriptionState } from "./paypal-subscriptions";
-import { cancelStripeSubscription } from "./stripe";
+import { cancelStripeSubscription } from "@paymug/plugin-stripe/api";
 import { changePluginSubscriptionState } from "./payment-plugins/subscription";
 import {
   isCancellableSubscriptionStatus,

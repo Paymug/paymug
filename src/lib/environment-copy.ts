@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createProduct, findProductById } from "./db";
+import { copyProductPaymentMethods } from "./payment-methods";
 import {
   createFeatureRecord,
   findFeatureRecord,
@@ -36,6 +37,7 @@ async function copyProductRecord(
     createdAt: now,
     updatedAt: now,
   });
+  await copyProductPaymentMethods(source.id, copiedId);
   return true;
 }
 

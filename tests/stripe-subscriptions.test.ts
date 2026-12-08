@@ -26,7 +26,7 @@ test("invoice order ids are deterministic for webhook redelivery", () => {
 });
 
 test("subscription Checkout Session carries recurring, trial and discount params", async () => {
-  const { createStripeCheckoutSession } = await import("../src/lib/stripe");
+  const { createStripeCheckoutSession } = await import("@paymug/plugin-stripe/api");
   const original = globalThis.fetch;
   const bodies: Record<string, URLSearchParams> = {};
   globalThis.fetch = (async (url: string, init?: RequestInit) => {

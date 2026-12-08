@@ -1,3 +1,6 @@
+/** Decides where a plugin shows up: "payment" plugins are in Payments settings. */
+export type PluginType = "payment";
+
 export type PaymentMode = "sandbox" | "live";
 
 export interface PaymentProviderContext {
@@ -171,6 +174,16 @@ export type PaymentWebhookEvent =
   /** Anything changed on a subscription: start, renewal, failure, cancel. */
   | { type: "subscription"; reference: string };
 
+/** Money text or number to hundredths. */
+export function parsePaymentAmountCents(
+  value: string | number | null | undefined,
+): number | undefined {
+  if (value === null || value === undefined || value === "") return undefined;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) return undefined;
+  return Math.round(amount * 100);
+}
+
 export interface PaymentProviderDefinition {
   /** Lowercase letters, digits and dashes. Same as the folder `plugin-<id>`. */
   id: string;
@@ -213,15 +226,52 @@ export interface PaymentProviderDefinition {
   subscriptions?: SubscriptionSupport;
 }
 
-export type PaymentProviderPlugin = Readonly<PaymentProviderDefinition>;
+/**
+ * PayPal and Stripe: always part of the build. The plugin holds their identity,
+ * keys and API calls; their checkout screens and webhooks are still in the app.
+ */
+export type BuiltInProviderDefinition = Pick<
+  PaymentProviderDefinition,
+  "id" | "name" | "env" | "allowedHosts" | "currencies" | "settings" | "setupSteps"
+> & {
+  createCheckout?: never;
+  transfer?: never;
+  subscriptions?: never;
+};
+
+/** A provider whose checkout runs through this kit. */
+export type ExternalProviderPlugin = Readonly<
+  PaymentProviderDefinition & { type: "payment"; builtIn: false }
+>;
+
+export type PaymentProviderPlugin =
+  | ExternalProviderPlugin
+  | Readonly<BuiltInProviderDefinition & { type: "payment"; builtIn: true }>;
+
+/** Any installed plugin. Add new kinds to this union. */
+export type Plugin = PaymentProviderPlugin;
 
 export class WebhookSignatureError extends Error {}
 
 export function definePaymentProvider(
   definition: PaymentProviderDefinition,
-): PaymentProviderPlugin {
+): ExternalProviderPlugin {
   if (Boolean(definition.createCheckout) === Boolean(definition.transfer)) {
     throw new Error(`${definition.id} needs createCheckout or transfer, not both`);
   }
-  return Object.freeze({ ...definition });
+  return Object.freeze({
+    ...definition,
+    type: "payment" as const,
+    builtIn: false as const,
+  });
+}
+
+export function defineBuiltInPaymentProvider(
+  definition: BuiltInProviderDefinition,
+): PaymentProviderPlugin {
+  return Object.freeze({
+    ...definition,
+    type: "payment" as const,
+    builtIn: true as const,
+  });
 }

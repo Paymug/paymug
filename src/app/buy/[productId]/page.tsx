@@ -24,8 +24,8 @@ import {
 } from "@/lib/license-entitlements";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getStoreById } from "@/lib/stores";
-import { isPluginReady } from "@/lib/payment-plugins/host";
-import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
+import { listCheckoutMethods } from "@/lib/payment-methods";
 import { CheckoutClient } from "./CheckoutClient";
 import {
   buildProductSlugRedirectPath,
@@ -133,35 +133,26 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
     });
   }
 
-  const paypal =
-    store.paymentGateway === "paypal"
-      ? await getPayPalCredentials(
-          product.userId,
-          product.environment,
-          product.storeId,
-        )
-      : undefined;
-  const stripe =
-    store.paymentGateway === "stripe"
-      ? await getStripeCredentials(
-          product.userId,
-          product.environment,
-          product.storeId,
-        )
-      : undefined;
-  const plugin = getPaymentPlugin(store.paymentGateway);
-  const pluginProvider =
-    plugin &&
-    (await isPluginReady(plugin.id, product.environment, product.storeId))
-      ? {
-          id: plugin.id,
-          name: plugin.name,
-          subscriptions: Boolean(
-            plugin.subscriptions || plugin.transfer?.renewals,
-          ),
-          transfer: Boolean(plugin.transfer),
-        }
-      : undefined;
+  const methods = await listCheckoutMethods(product, store, await headers());
+  const paypal = methods.includes("paypal")
+    ? await getPayPalCredentials(
+        product.userId,
+        product.environment,
+        product.storeId,
+      )
+    : undefined;
+  const stripe = methods.includes("stripe")
+    ? await getStripeCredentials(
+        product.userId,
+        product.environment,
+        product.storeId,
+      )
+    : undefined;
+  const pluginProviders = await listCheckoutPlugins(
+    methods,
+    product,
+    calculateCheckoutPricing(product, 0, checkoutPrice).total,
+  );
   const initialPricing = calculateCheckoutPricing(product, 0, checkoutPrice);
   const isSandbox = product.environment === "sandbox";
   const perpetualLicense = isPerpetualLicenseProduct(product);
@@ -354,7 +345,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
                   }
                   paypalClientId={paypal?.clientId}
                   stripeEnabled={Boolean(stripe)}
-                  pluginProvider={pluginProvider}
+                  pluginProviders={pluginProviders}
                   mode={paypal?.mode || stripe?.mode || product.environment}
                   currency={product.currency}
                   isSubscription={isSubscriptionProduct(product)}

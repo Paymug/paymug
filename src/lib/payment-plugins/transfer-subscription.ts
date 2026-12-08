@@ -15,7 +15,7 @@ import { sendStoreOrderPaymentEmail } from "@/lib/store-notification-emails";
 import { recordSubscriptionPaymentOrder } from "@/lib/subscription-orders";
 import { sendPurchaseConfirmationEmail } from "@/lib/transactional-emails";
 import type { Order, ProductIntervalUnit } from "@/lib/types";
-import { getPaymentPlugin } from "./registry";
+import { getPlugin } from "./registry";
 import { getPluginSettings } from "./settings";
 import { daysUntil } from "./transfer-subscription.utils";
 
@@ -27,7 +27,7 @@ export async function completeTransferSubscriptionOrder(
   order: Order,
   requestUrl: string,
 ) {
-  const plugin = getPaymentPlugin(order.gateway);
+  const plugin = getPlugin(order.gateway, "payment");
   if (!plugin?.transfer?.renewals) return false;
   const record = await findFeatureRecordByDataValue(
     "subscriptions",

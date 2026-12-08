@@ -1,3 +1,4 @@
+import { isCheckoutMethodAllowed } from "@/lib/payment-methods";
 import { cookies } from "next/headers";
 import { noteResubscribeStarted, resolveResubscribe } from "@/lib/lemonsqueezy/resubscribe.server";
 import { effectiveProduct } from "@/lib/product-variants";
@@ -23,7 +24,7 @@ import {
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
-import { createStripeCheckoutSession } from "@/lib/stripe";
+import { createStripeCheckoutSession } from "@paymug/plugin-stripe/api";
 import { jsonError, uid } from "@/lib/utils";
 import { getStoreById } from "@/lib/stores";
 import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
@@ -90,8 +91,8 @@ export async function POST(request: Request) {
     assertSeatAddOnOrder(seatAddOn, configuration, parsed.data.customerEmail);
     const checkoutPrice = configuration.price;
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== "stripe") {
-      return jsonError("Stripe is not enabled for this store", 409);
+    if (!store || !(await isCheckoutMethodAllowed(product, store, "stripe", request.headers))) {
+      return jsonError("Stripe is not available for this purchase", 409);
     }
     const connection = await getStripeCredentials(
       product.userId,

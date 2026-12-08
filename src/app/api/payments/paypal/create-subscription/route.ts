@@ -1,3 +1,4 @@
+import { isCheckoutMethodAllowed } from "@/lib/payment-methods";
 import { cookies } from "next/headers";
 import { noteResubscribeStarted, resolveResubscribe } from "@/lib/lemonsqueezy/resubscribe.server";
 import { effectiveProduct } from "@/lib/product-variants";
@@ -87,8 +88,8 @@ export async function POST(req: Request) {
     const checkoutPrice = configuration.price;
 
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== "paypal") {
-      return jsonError("PayPal is not enabled for this store", 409);
+    if (!store || !(await isCheckoutMethodAllowed(product, store, "paypal", req.headers))) {
+      return jsonError("PayPal is not available for this purchase", 409);
     }
 
     const conn = await getPayPalCredentials(

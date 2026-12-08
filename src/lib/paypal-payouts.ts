@@ -1,7 +1,7 @@
 import "server-only";
 
 import { getPayPalCredentials } from "./payment-credentials";
-import { getPayPalAccessToken, paypalBaseUrl } from "./paypal";
+import { getPayPalAccessToken, paypalBaseUrl } from "@paymug/plugin-paypal/api";
 import type {
   PayPalPayoutInput,
   PayPalPayoutResult,

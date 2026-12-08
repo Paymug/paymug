@@ -1,7 +1,7 @@
 import { getStripeCredentials } from "@/lib/payment-credentials";
 import { completeStripeOrder } from "@/lib/stripe-order";
 import { failStripeOrder } from "@/lib/stripe-order-failure";
-import { parseVerifiedStripeWebhook } from "@/lib/stripe-webhooks";
+import { parseVerifiedStripeWebhook } from "@paymug/plugin-stripe/webhook";
 import {
   handleStripeInvoicePaid,
   handleStripeInvoicePaymentFailed,
@@ -11,7 +11,7 @@ import type {
   StripeCheckoutSession,
   StripeInvoice,
   StripeSubscription,
-} from "@/lib/stripe.types";
+} from "@paymug/plugin-stripe/api.types";
 import type { PayPalMode } from "@/lib/types";
 import type { StripeWebhookRouteContext } from "./route.types";
 

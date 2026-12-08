@@ -7,7 +7,7 @@ import { paypalPlans } from "@/db/schema";
 import {
   getPayPalAccessToken,
   paypalBaseUrl,
-} from "./paypal";
+} from "@paymug/plugin-paypal/api";
 import { getPayPalCredentials } from "./payment-credentials";
 import {
   normalizeLegacySubscriptionInterval,

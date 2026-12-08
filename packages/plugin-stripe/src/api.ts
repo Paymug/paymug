@@ -3,7 +3,7 @@ import type {
   StripeAccount,
   StripeCheckoutSession,
   StripeTaxSettings,
-} from "./stripe.types";
+} from "./api.types";
 
 /** Overridable so tests can point at a mock Stripe. */
 const STRIPE_API_URL =

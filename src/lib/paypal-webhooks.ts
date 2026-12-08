@@ -11,7 +11,7 @@ import {
   listUsers,
 } from "./db";
 import { notifyPayPalSubscriptionEvent } from "./notification-events";
-import { getPayPalAccessToken, paypalBaseUrl } from "./paypal";
+import { getPayPalAccessToken, paypalBaseUrl } from "@paymug/plugin-paypal/api";
 import { processPayPalOrderAccessWebhook } from "./paypal-order-webhooks";
 import { sendPayPalSubscriptionEventEmail } from "./transactional-emails";
 import { sendStoreSubscriptionPaymentEmail } from "./store-notification-emails";

@@ -9,7 +9,7 @@ import { effectiveProduct } from "../product-variants";
 import {
   createStripeMigratedSubscription,
   findStripeCardCustomersByEmail,
-} from "../stripe";
+} from "@paymug/plugin-stripe/api";
 import { isMigrationSource, migrationSources, type MigrationSourceId } from "../migrations/sources";
 import { matchMapping, type StripeMappingRow } from "../migrations/stripe-import-mapping";
 import type { MigrationSubscriptionRow } from "./subscription-state";

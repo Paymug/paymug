@@ -28,7 +28,7 @@ import type {
   StripeCheckoutSession,
   StripeInvoice,
   StripeSubscription,
-} from "./stripe.types";
+} from "@paymug/plugin-stripe/api.types";
 import type { Order, PayPalMode } from "./types";
 
 const MAX_TRACKED_INVOICES = 50;

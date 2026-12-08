@@ -1,5 +1,5 @@
-import { createHmac, timingSafeEqual } from "crypto";
-import type { StripeWebhookEvent } from "./stripe-webhooks.types";
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { StripeWebhookEvent } from "./webhook.types";
 
 function matchesSignature(expected: string, candidate: string): boolean {
   const expectedBuffer = Buffer.from(expected);

@@ -39,6 +39,7 @@ import type {
   ProductFormProps,
 } from "./ProductForm.types";
 import { FormSwitch } from "./FormSwitch";
+import { ProductPaymentMethods } from "./ProductPaymentMethods";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ExtraSeatsEditor } from "./ExtraSeatsEditor";
 import { ProductConfigurationEditor } from "./ProductConfigurationEditor";
@@ -658,6 +659,15 @@ export function ProductForm({
               .
             </p>
           </div>
+        )}
+
+        {product ? (
+          <ProductPaymentMethods productId={product.id} />
+        ) : (
+          <p className="text-xs leading-5 text-muted">
+            Uses the store&apos;s payment methods. You can change that after the
+            product is saved.
+          </p>
         )}
 
         <div>

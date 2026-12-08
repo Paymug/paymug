@@ -13,7 +13,7 @@ import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { createPendingSubscriptionOrder } from "@/lib/subscription-orders";
 import { buildTransferRenewalEmail } from "@/lib/transactional-email-templates";
 import { sendStoreEmail } from "@/lib/transactional-emails";
-import { getPaymentPlugin } from "./registry";
+import { getPlugin } from "./registry";
 import { getPluginSettings, missingPluginSettings } from "./settings";
 import { expectedAmount } from "./subscription";
 import { daysUntil } from "./transfer-subscription.utils";
@@ -85,7 +85,7 @@ async function ensureRenewalOrder(record: FeatureRecord, gateway: string) {
 
 /** Emails the pay link when a reminder day is reached. */
 async function remind(record: FeatureRecord, requestUrl: string, now: Date) {
-  const plugin = getPaymentPlugin(String(record.data.pluginProvider || ""));
+  const plugin = getPlugin(String(record.data.pluginProvider || ""), "payment");
   const renewals = plugin?.transfer?.renewals;
   const endsAt = text(record.data.currentPeriodEnd);
   if (!plugin || !renewals || !endsAt) return false;

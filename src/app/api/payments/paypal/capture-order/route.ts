@@ -14,7 +14,7 @@ import {
   notifyPaymentReceived,
 } from "@/lib/notification-events";
 import { getPayPalCredentials } from "@/lib/payment-credentials";
-import { capturePayPalOrder } from "@/lib/paypal";
+import { capturePayPalOrder } from "@paymug/plugin-paypal/api";
 import {
   sendOrderPaymentFailedEmail,
   sendPurchaseConfirmationEmail,

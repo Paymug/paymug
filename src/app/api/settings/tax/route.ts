@@ -1,8 +1,9 @@
+import { getStorePaymentMethods } from "@/lib/payment-methods";
 import { z } from "zod";
 import { getSessionUser } from "@/lib/auth";
 import { getStripeCredentials } from "@/lib/payment-credentials";
 import { getStoreById, updateStore } from "@/lib/stores";
-import { retrieveStripeTaxSettings } from "@/lib/stripe";
+import { retrieveStripeTaxSettings } from "@paymug/plugin-stripe/api";
 import { jsonError } from "@/lib/utils";
 
 const schema = z.object({ stripeTaxEnabled: z.boolean() });
@@ -39,7 +40,10 @@ export async function GET() {
     stripeConfigured: true,
     mode: connection.mode,
     enabled: store.stripeTaxEnabled,
-    paymentGateway: store.paymentGateway,
+    // Tax only applies through Stripe, so report it when Stripe is offered.
+    paymentGateway: (await getStorePaymentMethods(store)).includes("stripe")
+      ? "stripe"
+      : store.paymentGateway,
     taxStatus,
     originCountry,
     taxError,

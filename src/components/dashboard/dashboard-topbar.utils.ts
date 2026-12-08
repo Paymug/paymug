@@ -38,5 +38,7 @@ export function getDashboardTopbarTitle(pathname: string): string {
   ) {
     return "Edit webhook";
   }
+  if (pathname.startsWith("/dashboard/settings/payments/")) return "Payments";
+  if (pathname.startsWith("/dashboard/setup/")) return "Setup";
   return dashboardTitles[pathname] ?? "Dashboard";
 }

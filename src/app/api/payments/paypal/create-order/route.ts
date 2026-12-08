@@ -1,3 +1,4 @@
+import { isCheckoutMethodAllowed } from "@/lib/payment-methods";
 import { z } from "zod";
 import { effectiveProduct } from "@/lib/product-variants";
 import { cookies } from "next/headers";
@@ -14,7 +15,7 @@ import {
 import { getPayPalCredentials } from "@/lib/payment-credentials";
 import { notifyInvoiceCreated } from "@/lib/notification-events";
 import { formatPaymentFailureDetails } from "@/lib/payment-failure.utils";
-import { createPayPalOrder } from "@/lib/paypal";
+import { createPayPalOrder } from "@paymug/plugin-paypal/api";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
@@ -80,8 +81,8 @@ export async function POST(req: Request) {
     );
     const checkoutPrice = configuration.price;
     const store = await getStoreById(product.storeId, product.userId);
-    if (store?.paymentGateway !== "paypal") {
-      return jsonError("PayPal is not enabled for this store", 409);
+    if (!store || !(await isCheckoutMethodAllowed(product, store, "paypal", req.headers))) {
+      return jsonError("PayPal is not available for this purchase", 409);
     }
 
     const conn = await getPayPalCredentials(

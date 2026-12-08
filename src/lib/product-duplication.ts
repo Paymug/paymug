@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createProduct, findProductById } from "./db";
+import { copyProductPaymentMethods } from "./payment-methods";
 import { uid } from "./utils";
 import type { Product } from "./types";
 
@@ -19,7 +20,7 @@ export async function duplicateProduct(
 
   const id = uid();
   const now = new Date().toISOString();
-  return createProduct({
+  const copy = await createProduct({
     ...source,
     id,
     name,
@@ -28,4 +29,6 @@ export async function duplicateProduct(
     createdAt: now,
     updatedAt: now,
   });
+  await copyProductPaymentMethods(source.id, id);
+  return copy;
 }

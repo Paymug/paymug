@@ -15,7 +15,7 @@ import { jsonError } from "@/lib/utils";
 import { changePayPalSubscriptionState } from "@/lib/paypal-subscriptions";
 import { changePluginSubscriptionState } from "@/lib/payment-plugins/subscription";
 import { getStripeCredentials } from "@/lib/payment-credentials";
-import { cancelStripeSubscription } from "@/lib/stripe";
+import { cancelStripeSubscription } from "@paymug/plugin-stripe/api";
 import { sendSubscriptionStatusEmail } from "@/lib/transactional-emails";
 import { getStoreById } from "@/lib/stores";
 import { syncGitHubAccessForLicense } from "@/lib/github-access";

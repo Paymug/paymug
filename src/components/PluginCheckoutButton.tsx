@@ -11,6 +11,7 @@ import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
 export function PluginCheckoutButton({
   provider,
   disabled,
+  several,
   ...details
 }: PluginCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
@@ -43,7 +44,9 @@ export function PluginCheckoutButton({
         {provider.transfer
           ? loading
             ? "Opening…"
-            : "Continue"
+            : several
+              ? `Continue with ${provider.name}`
+              : "Continue"
           : loading
             ? `Opening ${provider.name}…`
             : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`}

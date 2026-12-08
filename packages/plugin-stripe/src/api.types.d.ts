@@ -1,4 +1,4 @@
-import type { PayPalMode } from "./types";
+import type { PaymentMode } from "@paymug/plugin-sdk";
 
 export interface StripeAccount {
   id: string;
@@ -25,7 +25,7 @@ export interface StripeCheckoutSession {
 
 export interface CreateStripeCheckoutSessionInput {
   secretKey: string;
-  mode: PayPalMode;
+  mode: PaymentMode;
   orderId: string;
   productName: string;
   amountCents: number;

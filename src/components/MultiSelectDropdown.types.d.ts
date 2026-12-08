@@ -12,5 +12,6 @@ export interface MultiSelectDropdownProps {
   options: MultiSelectDropdownOption[];
   placeholder: string;
   menuFooter?: ReactNode;
+  searchable?: boolean;
   onChange(values: string[]): void;
 }

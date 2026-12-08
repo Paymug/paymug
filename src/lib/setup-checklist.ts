@@ -15,7 +15,7 @@ import {
 } from "./payment-credentials";
 import { getPayPalWebhookStatus } from "./paypal-webhooks";
 import { getPluginStatus } from "./payment-plugins/host";
-import { getPaymentPlugin } from "./payment-plugins/registry";
+import { getPlugin } from "./payment-plugins/registry";
 import { getRuntimeConfiguration } from "./runtime-env";
 import type {
   SetupChecklist,
@@ -76,15 +76,14 @@ export const getSetupChecklist = cache(
       (product) => product.status === "published"
     );
     const selectedProvider = activeStore?.paymentGateway || "paypal";
-    const plugin = getPaymentPlugin(selectedProvider);
+    const plugin = getPlugin(selectedProvider, "payment");
     const [sandboxPlugin, livePlugin] = plugin
       ? await Promise.all([
           getPluginStatus(plugin, "sandbox", storeId),
           getPluginStatus(plugin, "live", storeId),
         ])
       : [undefined, undefined];
-    const builtIn =
-      selectedProvider === "paypal" || selectedProvider === "stripe";
+    const builtIn = Boolean(plugin?.builtIn);
     const sandboxConnection = !builtIn
       ? sandboxPlugin?.connected
       : selectedProvider === "stripe"

@@ -7,22 +7,22 @@ export async function fetchPaymentProvider(): Promise<PaymentProviderResponse> {
   return data;
 }
 
-export async function savePaymentProvider(
-  provider: PaymentProviderResponse["provider"]
+export async function savePaymentMethods(
+  enabled: string[]
 ): Promise<PaymentProviderResponse> {
   const response = await fetch("/api/payments/provider", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider }),
+    body: JSON.stringify({ enabled }),
   });
   const data = (await response.json()) as PaymentProviderResponse;
-  if (!response.ok) throw new Error(data.error || "Could not save payment provider");
+  if (!response.ok) throw new Error(data.error || "Could not save payment methods");
   return data;
 }
 
 export async function savePluginSettings(
   providerId: string,
-  settings: Record<string, string>
+  settings: Record<string, unknown>
 ) {
   const response = await fetch(
     `/api/payments/plugins/${encodeURIComponent(providerId)}/settings`,

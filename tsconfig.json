@@ -20,7 +20,9 @@
 		],
 		"paths": {
 			"@/*": ["./src/*"],
-			"@paymug/plugin-sdk": ["./packages/plugin-sdk/src/index.ts"]
+			"@paymug/plugin-sdk": ["./packages/plugin-sdk/src/index.ts"],
+			"@paymug/plugin-paypal/*": ["./packages/plugin-paypal/src/*"],
+			"@paymug/plugin-stripe/*": ["./packages/plugin-stripe/src/*"]
 		},
 		"types": [
 			"./cloudflare-env.d.ts",

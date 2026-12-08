@@ -4,7 +4,7 @@ import {
   listFeatureRecords,
   updateFeatureRecord,
 } from "./feature-records";
-import { getPayPalAccessToken, paypalBaseUrl } from "./paypal";
+import { getPayPalAccessToken, paypalBaseUrl } from "@paymug/plugin-paypal/api";
 import { getPayPalCredentials } from "./payment-credentials";
 import {
   ensurePendingSubscriptionOrder,

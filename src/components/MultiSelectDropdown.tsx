@@ -16,10 +16,15 @@ export function MultiSelectDropdown({
   options,
   placeholder,
   menuFooter,
+  searchable,
   onChange,
 }: MultiSelectDropdownProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const visibleOptions = options.filter((option) =>
+    option.label.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const selectedLabels = options
     .filter((option) => values.includes(option.value))
     .map((option) => option.label);
@@ -61,8 +66,21 @@ export function MultiSelectDropdown({
           aria-multiselectable="true"
           className="absolute left-0 top-[calc(100%+0.5rem)] z-[90] max-h-72 w-full overflow-y-auto rounded-xl border border-border bg-white py-2 shadow-[0_18px_45px_rgba(24,22,32,0.16)]"
         >
-          {options.length ? (
-            options.map((option) => {
+          {searchable && (
+            <input
+              type="search"
+              aria-label={`Search ${label}`}
+              placeholder="Search…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
+              className="mx-3 mb-2 w-[calc(100%-1.5rem)] rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-accent"
+            />
+          )}
+          {visibleOptions.length ? (
+            visibleOptions.map((option) => {
               const selected = values.includes(option.value);
               return (
                 <button

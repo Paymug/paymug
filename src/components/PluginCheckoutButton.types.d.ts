@@ -11,5 +11,7 @@ export interface PluginCheckoutButtonProps {
   affiliateCode?: string;
   marketingOptIn?: boolean;
   disabled?: boolean;
+  /** Other payment buttons are shown too, so name the method. */
+  several?: boolean;
   subscription?: boolean;
 }

@@ -1,9 +1,15 @@
 import type { PayPalMode } from "@/lib/types";
 import type { ReactNode } from "react";
 import type { PluginSettingField } from "@paymug/plugin-sdk";
+import type {
+  CountryRule,
+  PaymentMethodOption,
+} from "@/lib/payment-methods.types";
 
 export interface PaymentProviderResponse {
-  provider: string;
+  /** Methods the store offers. */
+  enabled: string[];
+  methods?: PaymentMethodOption[];
   /** Payment provider plugins in this build. Only returned when loading. */
   plugins?: PluginProvider[];
   error?: string;
@@ -93,6 +99,14 @@ export interface PluginProvider {
   fields: PluginSettingField[];
   settings: Record<string, string>;
   setupSteps: string[];
+  countryRule: CountryRule;
+}
+
+export interface PaymentMethodListProps {
+  methods: PaymentMethodOption[];
+  enabled: string[];
+  saving: boolean;
+  onChange(enabled: string[]): void;
 }
 
 export interface PluginConnectionCardProps {
@@ -103,4 +117,9 @@ export interface PluginConnectionCardProps {
 export interface PluginSettingsFormProps {
   plugin: PluginProvider;
   onSaved(): Promise<void>;
+}
+
+export interface ProviderSetupProps {
+  id: string;
+  name: string;
 }

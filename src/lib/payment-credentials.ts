@@ -1,6 +1,8 @@
 import "server-only";
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
+import { PAYPAL_ENV_KEYS } from "@paymug/plugin-paypal/index";
+import { STRIPE_ENV_KEYS } from "@paymug/plugin-stripe/index";
 import { getDb } from "@/db";
 import { users as usersTable } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -10,34 +12,12 @@ import type {
   StripeCredentialConfig,
 } from "./payment-credentials.types";
 
-const paypalEnvKeys = {
-  sandbox: {
-    clientId: "PAYPAL_SANDBOX_CLIENT_ID",
-    clientSecret: "PAYPAL_SANDBOX_CLIENT_SECRET",
-  },
-  live: {
-    clientId: "PAYPAL_LIVE_CLIENT_ID",
-    clientSecret: "PAYPAL_LIVE_CLIENT_SECRET",
-  },
-} as const;
-
-const stripeEnvKeys = {
-  sandbox: {
-    secretKey: "STRIPE_SANDBOX_SECRET_KEY",
-    webhookSecret: "STRIPE_SANDBOX_WEBHOOK_SECRET",
-  },
-  live: {
-    secretKey: "STRIPE_LIVE_SECRET_KEY",
-    webhookSecret: "STRIPE_LIVE_WEBHOOK_SECRET",
-  },
-} as const;
-
 export function getPayPalRequiredEnvKeys(mode: PayPalMode): string[] {
-  return Object.values(paypalEnvKeys[mode]);
+  return Object.values(PAYPAL_ENV_KEYS[mode]);
 }
 
 export function getStripeRequiredEnvKeys(mode: PayPalMode): string[] {
-  return Object.values(stripeEnvKeys[mode]);
+  return Object.values(STRIPE_ENV_KEYS[mode]);
 }
 
 export async function readEnvValue(key: string): Promise<string | undefined> {
@@ -77,7 +57,7 @@ export async function getPayPalCredentials(
   _storeId?: string
 ): Promise<PayPalCredentialConfig | undefined> {
   const selectedMode = await resolvePayPalMode(userId, mode);
-  const keys = paypalEnvKeys[selectedMode];
+  const keys = PAYPAL_ENV_KEYS[selectedMode];
   const [clientId, clientSecret] = await Promise.all([
     readEnvValue(keys.clientId),
     readEnvValue(keys.clientSecret),
@@ -96,7 +76,7 @@ export async function getStripeCredentials(
   _storeId?: string
 ): Promise<StripeCredentialConfig | undefined> {
   const selectedMode = await resolvePayPalMode(userId, mode);
-  const keys = stripeEnvKeys[selectedMode];
+  const keys = STRIPE_ENV_KEYS[selectedMode];
   const [secretKey, webhookSecret] = await Promise.all([
     readEnvValue(keys.secretKey),
     readEnvValue(keys.webhookSecret),
@@ -114,7 +94,7 @@ export async function getPayPalEnvStatus(mode: PayPalMode): Promise<{
   configuredEnvVars: string[];
   missingEnvVars: string[];
 }> {
-  const keys = paypalEnvKeys[mode];
+  const keys = PAYPAL_ENV_KEYS[mode];
   const [clientId, clientSecret] = await Promise.all([
     readEnvValue(keys.clientId),
     readEnvValue(keys.clientSecret),
@@ -140,7 +120,7 @@ export async function getStripeEnvStatus(mode: PayPalMode): Promise<{
   configuredEnvVars: string[];
   missingEnvVars: string[];
 }> {
-  const keys = stripeEnvKeys[mode];
+  const keys = STRIPE_ENV_KEYS[mode];
   const [secretKey, webhookSecret] = await Promise.all([
     readEnvValue(keys.secretKey),
     readEnvValue(keys.webhookSecret),

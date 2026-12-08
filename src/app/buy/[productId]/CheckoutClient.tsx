@@ -61,7 +61,7 @@ export function CheckoutClient({
   initialTransactionFeeAmount,
   paypalClientId,
   stripeEnabled,
-  pluginProvider,
+  pluginProviders = [],
   mode,
   currency,
   isSubscription = false,
@@ -76,6 +76,11 @@ export function CheckoutClient({
   // Set after mount so server and client render the same markup.
   const [trialDueDate, setTrialDueDate] = useState<string | null>(null);
   const hasTrial = isSubscription && trialDays > 0;
+  const severalMethods =
+    Number(stripeEnabled) +
+      Number(Boolean(paypalClientId)) +
+      pluginProviders.length >
+    1;
   useEffect(() => {
     if (!hasTrial) {
       setTrialDueDate(null);
@@ -710,10 +715,12 @@ export function CheckoutClient({
                 {submitting ? "Redirecting to PayPal…" : "Subscribe with PayPal"}
               </button>
             )}
-            {pluginProvider?.subscriptions && (
+            {pluginProviders.map((provider) => (
               <PluginCheckoutButton
                 subscription
-                provider={pluginProvider}
+                key={provider.id}
+                provider={provider}
+                several={severalMethods}
                 productId={productId}
                 custom={checkoutCustom}
                 customerEmail={email.trim()}
@@ -727,12 +734,11 @@ export function CheckoutClient({
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady || submitting}
               />
-            )}
-            {!stripeEnabled && !paypalClientId && !pluginProvider?.subscriptions && (
+            ))}
+            {!stripeEnabled && !paypalClientId && !pluginProviders.length && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
-                {pluginProvider
-                  ? "Subscriptions are not available with this seller's payment method."
-                  : "This seller hasn't connected a payment method yet. A valid forever-free discount can still complete without payment."}
+                No payment method is available for this subscription. A valid
+                forever-free discount can still complete without payment.
               </p>
             )}
             {!paymentReady && (
@@ -787,9 +793,11 @@ export function CheckoutClient({
                 onSuccess={onSuccess}
               />
             )}
-            {pluginProvider && (
+            {pluginProviders.map((provider) => (
               <PluginCheckoutButton
-                provider={pluginProvider}
+                key={provider.id}
+                provider={provider}
+                several={severalMethods}
                 productId={productId}
                 customAmount={customAmount}
                 custom={checkoutCustom}
@@ -804,8 +812,8 @@ export function CheckoutClient({
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady}
               />
-            )}
-            {!stripeEnabled && !paypalClientId && !pluginProvider && (
+            ))}
+            {!stripeEnabled && !paypalClientId && !pluginProviders.length && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
                 This seller hasn&apos;t connected a payment method yet. A valid
                 free discount can still complete without payment.

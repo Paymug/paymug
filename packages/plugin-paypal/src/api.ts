@@ -1,15 +1,14 @@
-import type { PayPalMode } from "./types";
-import { parsePaymentAmountCents } from "./payment-amount.utils";
-import type { PayPalCapturedOrder } from "./paypal.types";
+import { parsePaymentAmountCents, type PaymentMode } from "@paymug/plugin-sdk";
+import type { PayPalCapturedOrder } from "./api.types";
 
-export function paypalBaseUrl(mode: PayPalMode): string {
+export function paypalBaseUrl(mode: PaymentMode): string {
   return mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 }
 
 export async function getPayPalAccessToken(
   clientId: string,
   clientSecret: string,
-  mode: PayPalMode
+  mode: PaymentMode
 ): Promise<string> {
   const credentials = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
   const res = await fetch(`${paypalBaseUrl(mode)}/v1/oauth2/token`, {
@@ -34,7 +33,7 @@ export async function getPayPalAccessToken(
 export async function verifyPayPalCredentials(
   clientId: string,
   clientSecret: string,
-  mode: PayPalMode
+  mode: PaymentMode
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await getPayPalAccessToken(clientId, clientSecret, mode);
@@ -50,7 +49,7 @@ export async function verifyPayPalCredentials(
 export interface CreatePayPalOrderParams {
   clientId: string;
   clientSecret: string;
-  mode: PayPalMode;
+  mode: PaymentMode;
   amountCents: number;
   currency: string;
   productName: string;
@@ -103,7 +102,7 @@ export async function createPayPalOrder(params: CreatePayPalOrderParams): Promis
 export async function capturePayPalOrder(
   clientId: string,
   clientSecret: string,
-  mode: PayPalMode,
+  mode: PaymentMode,
   paypalOrderId: string
 ): Promise<PayPalCapturedOrder> {
   const token = await getPayPalAccessToken(clientId, clientSecret, mode);

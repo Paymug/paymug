@@ -5,7 +5,7 @@ export async function createPluginCheckout(
   {
     subscription,
     ...details
-  }: Omit<PluginCheckoutButtonProps, "provider" | "disabled">
+  }: Omit<PluginCheckoutButtonProps, "provider" | "disabled" | "several">
 ): Promise<{ checkoutUrl: string; fields?: Record<string, string | number> }> {
   const response = await fetch(
     `/api/payments/plugins/${encodeURIComponent(providerId)}/${

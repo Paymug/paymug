@@ -1,6 +1,10 @@
 # Plugins
 
-Optional payment providers live here. PayPal and Stripe are built into the app. SePay, Wise and ApiPay are plugins.
+Payment providers live here. PayPal and Stripe are always part of the build. SePay, Wise and ApiPay
+are optional.
+
+PayPal and Stripe use `defineBuiltInPaymentProvider`: the plugin holds their name, keys and API calls,
+while their checkout screens, subscriptions and webhooks are still in `src/`.
 
 ## Add a provider
 
@@ -8,7 +12,7 @@ Optional payment providers live here. PayPal and Stripe are built into the app. 
 2. Add `"<id>"` to `plugins` in `paymug.config.json`.
 3. Run `npm run plugins` (also runs before `dev` and `build`), then redeploy.
 
-A provider that is not listed is not part of the build.
+An optional provider that is not listed is not part of the build.
 
 ## Rules
 
@@ -53,6 +57,15 @@ Without it, the provider takes one-time payments only. SePay has none.
 The webhook only says "this subscription changed". The app then calls `getSubscription` and records
 what is new: trial start, charges and status. A charge whose amount or currency differs from what the
 buyer agreed to is logged and skipped. Subscriptions created by hand in the dashboard still use PayPal.
+
+## Where a plugin shows up
+
+- Each plugin has a `type`, which decides where it appears. The only type today is `payment`
+  (Payments settings and checkout); `definePaymentProvider` sets it for you.
+- Stores can offer several methods at once (Settings > Payments). A product can follow the store or
+  choose its own.
+- Every plugin has a country setting: all countries except some, or only some. It uses the buyer's
+  location from Cloudflare and is checked again when checkout starts.
 
 ## Webhook URL
 

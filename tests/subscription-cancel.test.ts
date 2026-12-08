@@ -9,7 +9,7 @@ import {
   isCancellableSubscriptionStatus,
   isTerminalSubscriptionStatus,
 } from "../src/lib/subscription-cancel.utils";
-import { cancelStripeSubscription } from "../src/lib/stripe";
+import { cancelStripeSubscription } from "@paymug/plugin-stripe/api";
 
 test("only live subscriptions can be cancelled", () => {
   for (const status of ["active", "trialing", "past_due", "suspended", "paused", "Active"]) {

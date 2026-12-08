@@ -1,4 +1,4 @@
-import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { getPlugin } from "@/lib/payment-plugins/registry";
 import { getPluginSettings } from "@/lib/payment-plugins/settings";
 import { getTransferQrCode } from "@/lib/payment-plugins/transfer-qr";
 import { getTransferReference } from "@/lib/payment-plugins/transfer";
@@ -79,7 +79,7 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
     );
   }
 
-  const plugin = getPaymentPlugin(order.gateway);
+  const plugin = getPlugin(order.gateway, "payment");
   if (order.status === "pending" && plugin?.transfer) {
     const settings = await getPluginSettings(plugin, order.storeId);
     const qrCode = await getTransferQrCode(plugin, order, settings);

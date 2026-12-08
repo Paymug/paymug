@@ -1,5 +1,6 @@
 import "server-only";
 
+import { listCheckoutMethods } from "./payment-methods";
 import { desc, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { featureRecords, orders } from "@/db/schema";
@@ -85,11 +86,16 @@ export async function getCustomerPortalData(
       const product = productsById.get(order.productId);
       const store = order.storeId ? storesById.get(order.storeId) : undefined;
       if (!product?.extraSeatsEnabled || !store) return;
+      const methods = await listCheckoutMethods(
+        { id: product.id },
+        store,
+        new Headers(),
+      );
       const [paypal, stripe] = await Promise.all([
-        store.paymentGateway === "paypal"
+        methods.includes("paypal")
           ? getPayPalCredentials(product.userId, product.environment, product.storeId ?? undefined)
           : undefined,
-        store.paymentGateway === "stripe"
+        methods.includes("stripe")
           ? getStripeCredentials(product.userId, product.environment, product.storeId ?? undefined)
           : undefined,
       ]);

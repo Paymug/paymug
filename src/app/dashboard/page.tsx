@@ -15,8 +15,7 @@ import {
   listFeatureRecords,
   listFeatureRecordsInRange,
 } from "@/lib/feature-records";
-import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
-import { isPluginReady } from "@/lib/payment-plugins/host";
+import { hasReadyPaymentMethod } from "@/lib/payment-methods";
 import { DashboardOverview } from "./DashboardOverview";
 import {
   dashboardFilterCookieName,
@@ -70,8 +69,6 @@ export default async function DashboardPage({
     rawAffiliatePayouts,
     earliestOrderDate,
     earliestFeatureDate,
-    paypal,
-    stripe,
     store,
   ] =
     await Promise.all([
@@ -113,17 +110,12 @@ export default async function DashboardPage({
         ["campaigns", "affiliate-clicks", "affiliate-referrals", "affiliate-payouts"],
         env,
       ),
-      getPayPalCredentials(user.id, undefined, user.activeStoreId),
-      getStripeCredentials(user.id, undefined, user.activeStoreId),
       getStoreById(user.activeStoreId, user.id),
     ]);
-  const gateway = store?.paymentGateway || "paypal";
-  const gatewayReady =
-    gateway === "paypal"
-      ? Boolean(paypal)
-      : gateway === "stripe"
-        ? Boolean(stripe)
-        : await isPluginReady(gateway, user.environment, user.activeStoreId);
+  const gatewayReady = await hasReadyPaymentMethod(
+    store,
+    user.environment,
+  );
   // Bucket everything by the user's local day and hour.
   const orders = shiftToWallClock(rawOrders, timeZone);
   const subscriptions = shiftToWallClock(rawSubscriptions, timeZone);

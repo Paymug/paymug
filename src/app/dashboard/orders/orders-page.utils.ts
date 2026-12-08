@@ -2,7 +2,7 @@ import { findCustomerByEmail } from "@/lib/customer-accounts";
 import { resolveCustomerAvatarUrl } from "@/lib/customer-avatar";
 import { listFeatureRecords } from "@/lib/feature-records";
 import type { Order } from "@/lib/types";
-import { getPaymentPlugin } from "@/lib/payment-plugins/registry";
+import { getPlugin } from "@/lib/payment-plugins/registry";
 import { getTransferReference } from "@/lib/payment-plugins/transfer";
 import { getLicenseEntitlementSummary } from "@/lib/license-entitlements";
 import { getOrderCustomerOrigin } from "@/lib/customer-origin.utils";
@@ -165,7 +165,7 @@ export async function buildDashboardOrderItems(
       paidAt: order.paidAt,
       paymentFailureDetails: order.paymentFailureDetails ?? undefined,
       transferReference:
-        order.status === "pending" && getPaymentPlugin(order.gateway)?.transfer
+        order.status === "pending" && getPlugin(order.gateway, "payment")?.transfer
           ? getTransferReference(order.id)
           : undefined,
       deliveryContent:
