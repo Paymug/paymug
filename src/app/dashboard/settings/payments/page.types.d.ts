@@ -99,6 +99,7 @@ export interface PluginProvider {
   fields: PluginSettingField[];
   settings: Record<string, string>;
   setupSteps: string[];
+  canTestWebhook: boolean;
   countryRule: CountryRule;
 }
 
@@ -112,6 +113,8 @@ export interface PaymentMethodListProps {
 export interface PluginConnectionCardProps {
   status: PluginProviderStatus;
   setupSteps: string[];
+  /** Set to offer a webhook test for this plugin. Sandbox only. */
+  testPluginId?: string;
 }
 
 export interface PluginSettingsFormProps {

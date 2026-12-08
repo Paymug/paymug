@@ -24,7 +24,12 @@ export default async function PaymentsLayout({
   );
 
   return (
-    <SectionLayout label="Payment settings" generalHref={base} items={items}>
+    <SectionLayout
+      label="Payment settings"
+      generalHref={base}
+      currencyHref={`${base}/currency`}
+      items={items}
+    >
       {children}
     </SectionLayout>
   );

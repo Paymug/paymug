@@ -12,6 +12,7 @@ import type {
   CustomerEmailPreferencesProps,
   CustomerEmailPreferencesResponse,
 } from "./CustomerEmailPreferences.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 const optionalEmailTypes = [
   {
@@ -77,7 +78,7 @@ export function CustomerEmailPreferences({
     setSavingStoreId(preference.storeId);
     setMessage(null);
     setError(null);
-    const response = await fetch("/api/customer/email-preferences", {
+    const response = await fetch(pagePath("/api/customer/email-preferences"), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

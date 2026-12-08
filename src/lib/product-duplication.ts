@@ -4,6 +4,7 @@ import { createProduct, findProductById } from "./db";
 import { copyProductPaymentMethods } from "./payment-methods";
 import { uid } from "./utils";
 import type { Product } from "./types";
+import { copyProductCurrencyPrices } from "./currencies";
 
 export async function duplicateProduct(
   productId: string,
@@ -30,5 +31,6 @@ export async function duplicateProduct(
     updatedAt: now,
   });
   await copyProductPaymentMethods(source.id, id);
+  await copyProductCurrencyPrices(source.id, id);
   return copy;
 }

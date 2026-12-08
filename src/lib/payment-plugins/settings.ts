@@ -1,9 +1,8 @@
 import "server-only";
 
 import type { PaymentProviderPlugin } from "@paymug/plugin-sdk";
-import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
-import { appMeta } from "@/db/schema";
+import { readModeSetting, writeModeSetting } from "../mode-settings";
+import type { PayPalMode } from "../types";
 
 const settingsKey = (storeId: string, pluginId: string) =>
   `plugin-settings:${storeId}:${pluginId}`;
@@ -26,31 +25,24 @@ function pickSettings(plugin: PaymentProviderPlugin, input: unknown) {
 
 export async function getPluginSettings(
   plugin: PaymentProviderPlugin,
-  storeId?: string,
+  storeId: string | undefined,
+  mode: PayPalMode,
 ) {
   if (!storeId || !plugin.settings) return {};
-  const db = await getDb();
-  const row = await db.query.appMeta.findFirst({
-    where: eq(appMeta.key, settingsKey(storeId, plugin.id)),
-  });
-  return pickSettings(plugin, row ? JSON.parse(row.value) : undefined);
+  return pickSettings(
+    plugin,
+    await readModeSetting(settingsKey(storeId, plugin.id), mode),
+  );
 }
 
 export async function savePluginSettings(
   plugin: PaymentProviderPlugin,
   storeId: string,
+  mode: PayPalMode,
   input: unknown,
 ) {
   const settings = pickSettings(plugin, input);
-  const values = {
-    value: JSON.stringify(settings),
-    updatedAt: new Date().toISOString(),
-  };
-  const db = await getDb();
-  await db
-    .insert(appMeta)
-    .values({ key: settingsKey(storeId, plugin.id), ...values })
-    .onConflictDoUpdate({ target: appMeta.key, set: values });
+  await writeModeSetting(settingsKey(storeId, plugin.id), mode, settings);
   return settings;
 }
 

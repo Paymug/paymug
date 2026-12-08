@@ -1,4 +1,5 @@
 export interface WorkerFeatureRecordRow {
+  environment: "sandbox" | "live";
   id: string;
   user_id: string;
   title: string;
@@ -8,6 +9,7 @@ export interface WorkerFeatureRecordRow {
 }
 
 export interface WorkerEnabledStoreRow {
+  environment: "sandbox" | "live";
   id: string;
   user_id: string;
 }

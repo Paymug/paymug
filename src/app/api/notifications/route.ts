@@ -18,9 +18,13 @@ export async function GET(request: Request) {
   );
 }
 
-export async function PATCH() {
+export async function PATCH(request: Request) {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
-  await markAllNotificationsRead(user.id, user.environment);
+  const mode = new URL(request.url).searchParams.get("mode");
+  await markAllNotificationsRead(
+    user.id,
+    mode === "live" || mode === "sandbox" ? mode : user.environment,
+  );
   return Response.json({ updated: true });
 }

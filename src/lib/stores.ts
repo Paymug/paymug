@@ -1,18 +1,55 @@
 import "server-only";
 
-import { and, asc, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { products, stores, users } from "@/db/schema";
 import { getDb } from "@/db";
-import type { Store } from "./types";
+import type { PayPalMode, Store } from "./types";
 import type {
   CreateStoreInput,
   StoreCredentialKind,
   UpdateStoreInput,
 } from "./stores.types";
 import { uid } from "./utils";
+import { readSandboxCopy, writeSandboxCopy } from "./mode-settings";
 import { slugify } from "./format";
 import { parseAbandonmentOptions } from "./abandonment";
 import { parseRedirectDomains } from "./return-url";
+
+/** Same in both modes: the domain, access and on/off state. */
+const SHARED_FIELDS = [
+  "id",
+  "userId",
+  "environment",
+  "domain",
+  "isActive",
+  "paymentCredentialSourceStoreId",
+  "githubCredentialSourceStoreId",
+  "createdAt",
+  "updatedAt",
+] as const;
+
+const storeKey = (storeId: string) => `store:${storeId}`;
+
+/** Design and settings of a store, with empty fields kept as null. */
+function modeFields(store: Store): Record<string, unknown> {
+  const shared = new Set<string>(SHARED_FIELDS);
+  return Object.fromEntries(
+    Object.entries(store)
+      .filter(([field]) => !shared.has(field))
+      .map(([field, value]) => [field, value ?? null]),
+  );
+}
+
+async function inMode(live: Store, mode: PayPalMode): Promise<Store> {
+  if (mode !== "sandbox") return live;
+  const saved = (await readSandboxCopy(storeKey(live.id), () =>
+    modeFields(live),
+  )) as Record<string, unknown>;
+  const settings = Object.fromEntries(
+    Object.entries(saved).map(([field, value]) => [field, value ?? undefined]),
+  );
+  return { ...live, ...settings, environment: "sandbox" };
+}
 
 function rowToStore(row: typeof stores.$inferSelect): Store {
   const emailFrom =
@@ -32,6 +69,7 @@ function rowToStore(row: typeof stores.$inferSelect): Store {
   return {
     id: row.id,
     userId: row.userId,
+    environment: "live",
     name: row.name,
     slug: row.slug,
     domain: row.domain ?? undefined,
@@ -72,7 +110,8 @@ function rowToStore(row: typeof stores.$inferSelect): Store {
 
 export async function getStoreById(
   storeId: string,
-  userId?: string
+  userId: string | undefined,
+  mode: PayPalMode,
 ): Promise<Store | undefined> {
   const db = await getDb();
   const row = await db.query.stores.findFirst({
@@ -84,15 +123,16 @@ export async function getStoreById(
         )
       : and(eq(stores.id, storeId), eq(stores.isActive, true)),
   });
-  return row ? rowToStore(row) : undefined;
+  return row ? inMode(rowToStore(row), mode) : undefined;
 }
 
 export async function getActiveStoreForUser(
   userId: string,
-  activeStoreId?: string | null
+  activeStoreId: string | null | undefined,
+  mode: PayPalMode,
 ): Promise<Store | undefined> {
   if (activeStoreId) {
-    const activeStore = await getStoreById(activeStoreId, userId);
+    const activeStore = await getStoreById(activeStoreId, userId, mode);
     if (activeStore) return activeStore;
   }
   const db = await getDb();
@@ -100,10 +140,12 @@ export async function getActiveStoreForUser(
     where: and(eq(stores.userId, userId), eq(stores.isActive, true)),
     orderBy: [asc(stores.createdAt)],
   });
-  return row ? rowToStore(row) : undefined;
+  return row ? inMode(rowToStore(row), mode) : undefined;
 }
 
-export async function getPrimaryStore(): Promise<Store | undefined> {
+export async function getPrimaryStore(
+  mode: PayPalMode,
+): Promise<Store | undefined> {
   const db = await getDb();
   const primaryUser = await db.query.users.findFirst({
     orderBy: [asc(users.createdAt)],
@@ -114,6 +156,7 @@ export async function getPrimaryStore(): Promise<Store | undefined> {
     const activeStore = await getStoreById(
       primaryStoreId,
       primaryUser.id,
+      mode,
     );
     if (activeStore) return activeStore;
   }
@@ -121,26 +164,54 @@ export async function getPrimaryStore(): Promise<Store | undefined> {
     where: eq(stores.isActive, true),
     orderBy: [asc(stores.createdAt)],
   });
-  return row ? rowToStore(row) : undefined;
+  return row ? inMode(rowToStore(row), mode) : undefined;
 }
 
-export async function listStoresByUser(userId: string): Promise<Store[]> {
+export async function listStoresByUser(
+  userId: string,
+  mode: PayPalMode,
+): Promise<Store[]> {
   const db = await getDb();
   const rows = await db.query.stores.findMany({
     where: eq(stores.userId, userId),
     orderBy: [asc(stores.createdAt)],
   });
-  return rows.map(rowToStore);
+  return Promise.all(rows.map((row) => inMode(rowToStore(row), mode)));
+}
+
+/** Stores of past orders, deactivated ones included. */
+export async function listStoresByIds(
+  storeIds: string[],
+  mode: PayPalMode,
+): Promise<Store[]> {
+  if (!storeIds.length) return [];
+  const db = await getDb();
+  const rows = await db.query.stores.findMany({
+    where: inArray(stores.id, storeIds),
+  });
+  return Promise.all(rows.map((row) => inMode(rowToStore(row), mode)));
 }
 
 export async function getStoreBySlug(
-  slug: string
+  slug: string,
+  mode: PayPalMode,
+  { includeInactive = false }: { includeInactive?: boolean } = {},
 ): Promise<Store | undefined> {
   const db = await getDb();
-  const row = await db.query.stores.findFirst({
-    where: and(eq(stores.slug, slug), eq(stores.isActive, true)),
-  });
-  return row ? rowToStore(row) : undefined;
+  const active = includeInactive ? undefined : eq(stores.isActive, true);
+  if (mode !== "sandbox") {
+    const row = await db.query.stores.findFirst({
+      where: and(eq(stores.slug, slug), active),
+    });
+    return row ? rowToStore(row) : undefined;
+  }
+  // Sandbox has its own addresses, kept in each store's sandbox copy.
+  const rows = await db.query.stores.findMany({ where: active });
+  for (const row of rows) {
+    const store = await inMode(rowToStore(row), mode);
+    if (store.slug === slug) return store;
+  }
+  return undefined;
 }
 
 export async function createStore(
@@ -157,6 +228,7 @@ export async function createStore(
   const store: Store = {
     id: storeId,
     userId: input.userId,
+    environment: "live",
     name: input.name,
     slug: storeSlug,
     domain: undefined,
@@ -188,8 +260,9 @@ export async function createStore(
     createdAt: now,
     updatedAt: now,
   };
+  const { environment: _environment, ...row } = store;
   await db.insert(stores).values({
-    ...store,
+    ...row,
     logoImageUrl: store.logoImageUrl ?? null,
     coverImageUrl: store.coverImageUrl ?? null,
     domain: null,
@@ -221,7 +294,7 @@ export async function activateStore(
   userId: string,
 ): Promise<Store | undefined> {
   const db = await getDb();
-  const store = await getStoreById(storeId, userId);
+  const store = await getStoreById(storeId, userId, "live");
   if (!store) return undefined;
   await db
     .update(users)
@@ -239,7 +312,7 @@ export async function deactivateStore(
   userId: string,
 ): Promise<Store | undefined> {
   const db = await getDb();
-  const store = await getStoreById(storeId, userId);
+  const store = await getStoreById(storeId, userId, "live");
   if (!store) return undefined;
   const replacementRow = await db.query.stores.findFirst({
     where: and(
@@ -293,7 +366,7 @@ export async function setPrimaryStore(
   userId: string,
 ): Promise<Store | undefined> {
   const db = await getDb();
-  const store = await getStoreById(storeId, userId);
+  const store = await getStoreById(storeId, userId, "live");
   if (!store) return undefined;
   await db
     .update(users)
@@ -305,7 +378,8 @@ export async function setPrimaryStore(
 export async function updateStore(
   storeId: string,
   userId: string,
-  input: UpdateStoreInput
+  input: UpdateStoreInput,
+  mode: PayPalMode,
 ): Promise<Store | undefined> {
   const db = await getDb();
   const slug = input.slug === undefined ? undefined : slugify(input.slug);
@@ -313,16 +387,44 @@ export async function updateStore(
     throw new Error("Enter a valid store slug");
   }
   if (slug !== undefined) {
-    const existingStore = await getStoreBySlug(slug);
+    const existingStore = await getStoreBySlug(slug, mode);
     if (existingStore && existingStore.id !== storeId) {
       throw new Error("Store slug already taken");
     }
   }
+  const live = await getStoreById(storeId, userId, "live");
+  if (!live) return undefined;
+  const feeChanged =
+    input.transactionFeeType !== undefined ||
+    input.transactionFeeValue !== undefined;
+  if (mode === "sandbox") {
+    // Only the domain reaches the live row; the rest stays in sandbox.
+    const current = await inMode(live, mode);
+    const shared = new Set<string>(SHARED_FIELDS);
+    const changes = Object.fromEntries(
+      Object.entries(input).filter(
+        ([field, value]) => value !== undefined && !shared.has(field),
+      ),
+    );
+    await writeSandboxCopy(storeKey(storeId), {
+      ...modeFields(current),
+      ...changes,
+      ...(slug !== undefined ? { slug } : {}),
+    });
+    input = { domain: input.domain };
+  } else {
+    // Keep sandbox on what live had before this change.
+    const sandbox = await inMode(live, "sandbox");
+    if (slug !== undefined) {
+      await writeSandboxCopy(storeKey(storeId), modeFields(sandbox));
+    }
+  }
+  const liveSlug = mode === "live" ? slug : undefined;
   await db
     .update(stores)
     .set({
       ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(slug !== undefined ? { slug } : {}),
+      ...(liveSlug !== undefined ? { slug: liveSlug } : {}),
       ...(input.domain !== undefined ? { domain: input.domain } : {}),
       ...(input.description !== undefined
         ? { description: input.description }
@@ -404,36 +506,35 @@ export async function updateStore(
       updatedAt: new Date().toISOString(),
     })
     .where(and(eq(stores.id, storeId), eq(stores.userId, userId)));
-  if (
-    input.transactionFeeType !== undefined ||
-    input.transactionFeeValue !== undefined
-  ) {
-    // The fee is configured per store and applies to every product.
-    const updated = await getStoreById(storeId, userId);
-    if (updated) {
-      await db
-        .update(products)
-        .set({
-          transactionFeeType: updated.transactionFeeType,
-          transactionFeeValue: updated.transactionFeeValue,
-        })
-        .where(
-          and(eq(products.storeId, storeId), eq(products.userId, userId)),
-        );
-    }
-  }
-  if (input.name !== undefined || slug !== undefined) {
+  if (input.name !== undefined || liveSlug !== undefined) {
     await db
       .update(users)
       .set({
         ...(input.name !== undefined ? { storeName: input.name } : {}),
-        ...(slug !== undefined ? { storeSlug: slug } : {}),
+        ...(liveSlug !== undefined ? { storeSlug: liveSlug } : {}),
       })
       .where(
         and(eq(users.id, userId), eq(users.activeStoreId, storeId)),
       );
   }
-  return getStoreById(storeId, userId);
+  const updated = await getStoreById(storeId, userId, mode);
+  if (feeChanged && updated) {
+    // The fee is configured per store and applies to every product.
+    await db
+      .update(products)
+      .set({
+        transactionFeeType: updated.transactionFeeType,
+        transactionFeeValue: updated.transactionFeeValue,
+      })
+      .where(
+        and(
+          eq(products.storeId, storeId),
+          eq(products.userId, userId),
+          eq(products.environment, mode),
+        ),
+      );
+  }
+  return updated;
 }
 
 export async function getStoreCredentialSource(
@@ -441,7 +542,7 @@ export async function getStoreCredentialSource(
   storeId: string,
   kind: StoreCredentialKind
 ): Promise<string | undefined> {
-  const store = await getStoreById(storeId, userId);
+  const store = await getStoreById(storeId, userId, "live");
   if (!store) return undefined;
   return kind === "payment"
     ? store.paymentCredentialSourceStoreId

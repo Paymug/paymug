@@ -1,4 +1,5 @@
 import type { CustomerGitHubAccessResponse } from "./CustomerGitHubAccessCard.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 async function readGitHubAccessResponse(
   response: Response,
@@ -17,7 +18,7 @@ export async function invitePurchaseGitHubAccess(
   identity: string,
 ): Promise<CustomerGitHubAccessResponse> {
   return readGitHubAccessResponse(
-    await fetch(`/api/customer/orders/${encodeURIComponent(orderId)}/github-access`, {
+    await fetch(pagePath(`/api/customer/orders/${encodeURIComponent(orderId)}/github-access`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ identity }),
@@ -29,7 +30,7 @@ export async function revokePurchaseGitHubAccess(
   orderId: string,
 ): Promise<CustomerGitHubAccessResponse> {
   return readGitHubAccessResponse(
-    await fetch(`/api/customer/orders/${encodeURIComponent(orderId)}/github-access`, {
+    await fetch(pagePath(`/api/customer/orders/${encodeURIComponent(orderId)}/github-access`), {
       method: "DELETE",
     }),
   );

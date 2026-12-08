@@ -7,7 +7,7 @@ import {
 import { findUserByStoreSlug } from "@/lib/db";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import type { AffiliateTrackingRouteContext } from "./route.types";
 import { hasProFeature } from "@/lib/app-license";
 import { getRequestMode } from "@/lib/request-mode";
@@ -18,7 +18,7 @@ export async function GET(
   { params }: AffiliateTrackingRouteContext
 ) {
   const { storeSlug, code } = await params;
-  const seller = await findUserByStoreSlug(storeSlug);
+  const seller = await findUserByStoreSlug(storeSlug, await getRequestMode());
   const requestedDestination = new URL(req.url).searchParams.get("to");
   const environment = await getRequestMode();
   const destination = modePath(
@@ -39,7 +39,7 @@ export async function GET(
     return NextResponse.redirect(await getRuntimeAbsoluteUrl(modePath(environment, "/"), req.url));
   }
 
-  const store = await getStoreById(seller.activeStoreId, seller.id);
+  const store = await getStoreById(seller.activeStoreId, seller.id, await getRequestMode());
   const affiliate = await findAffiliateByCode(
     seller.id,
     code,
@@ -64,7 +64,7 @@ export async function GET(
     await getRuntimeAbsoluteUrl(destination, req.url)
   );
   const existingAffiliateCookie = (await cookies())
-    .get("paymug_affiliate")
+    .get(affiliateCookieName(environment))
     ?.value.split(":");
   const hasAttributedAffiliate = affiliateCookieMatchesStore(
     existingAffiliateCookie?.[0],
@@ -76,7 +76,7 @@ export async function GET(
     !hasAttributedAffiliate
   ) {
     response.cookies.set(
-      "paymug_affiliate",
+      affiliateCookieName(environment),
       `${seller.activeStoreId}:${String(affiliate.data.code || code)}`,
       {
         httpOnly: true,

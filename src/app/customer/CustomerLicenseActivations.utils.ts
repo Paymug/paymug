@@ -1,5 +1,6 @@
 import type { LicenseAuthorityActivation } from "@/lib/app-license.types";
 import type { CustomerLicenseActivationResponse } from "./CustomerLicenseActivations.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export async function deleteCustomerLicenseActivation(
   orderId: string,
@@ -7,7 +8,7 @@ export async function deleteCustomerLicenseActivation(
   environment: "live" | "sandbox" = "live",
 ): Promise<LicenseAuthorityActivation[]> {
   const response = await fetch(
-    `/api/customer/orders/${encodeURIComponent(orderId)}/license-activations/${encodeURIComponent(instanceId)}${environment === "sandbox" ? "?env=test" : ""}`,
+    pagePath(`/api/customer/orders/${encodeURIComponent(orderId)}/license-activations/${encodeURIComponent(instanceId)}${environment === "sandbox" ? "?env=test" : ""}`),
     { method: "DELETE" },
   );
   const data = (await response.json()) as CustomerLicenseActivationResponse;

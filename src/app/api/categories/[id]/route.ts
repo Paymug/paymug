@@ -21,7 +21,11 @@ export async function PATCH(
   if (!user) return jsonError("Unauthorized", 401);
   const { id } = await params;
   const category = await findProductCategory(id, user.id);
-  if (!category || category.storeId !== user.activeStoreId) {
+  if (
+    !category ||
+    category.storeId !== user.activeStoreId ||
+    category.environment !== user.environment
+  ) {
     return jsonError("Category not found", 404);
   }
   const parsed = productCategorySchema.safeParse(await request.json());
@@ -32,6 +36,7 @@ export async function PATCH(
     const slug = await resolveProductCategorySlug(
       user.id,
       user.activeStoreId,
+      user.environment,
       parsed.data.slug,
       category.id,
     );
@@ -76,7 +81,11 @@ export async function DELETE(
   if (!user) return jsonError("Unauthorized", 401);
   const { id } = await params;
   const category = await findProductCategory(id, user.id);
-  if (!category || category.storeId !== user.activeStoreId) {
+  if (
+    !category ||
+    category.storeId !== user.activeStoreId ||
+    category.environment !== user.environment
+  ) {
     return jsonError("Category not found", 404);
   }
   await deleteProductCategory(category);

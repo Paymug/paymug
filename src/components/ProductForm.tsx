@@ -40,6 +40,7 @@ import type {
 } from "./ProductForm.types";
 import { FormSwitch } from "./FormSwitch";
 import { ProductPaymentMethods } from "./ProductPaymentMethods";
+import { ProductCurrencyPrices } from "./ProductCurrencyPrices";
 import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ExtraSeatsEditor } from "./ExtraSeatsEditor";
 import { ProductConfigurationEditor } from "./ProductConfigurationEditor";
@@ -666,7 +667,10 @@ export function ProductForm({
         )}
 
         {product ? (
-          <ProductPaymentMethods productId={product.id} />
+          <>
+            <ProductPaymentMethods productId={product.id} />
+            <ProductCurrencyPrices productId={product.id} />
+          </>
         ) : (
           <p className="text-xs leading-5 text-muted">
             Uses the store&apos;s payment methods. You can change that after the

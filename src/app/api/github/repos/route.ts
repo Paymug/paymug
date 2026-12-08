@@ -12,6 +12,7 @@ export async function GET() {
   if (denied) return denied;
   const connection = await getGitHubConnection(
     user.id,
+    user.environment,
     user.activeStoreId
   );
   if (!connection) {

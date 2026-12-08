@@ -30,6 +30,7 @@ export function PayPalButtons({
   clientId,
   currency = "USD",
   disabled = false,
+  collapseCard = false,
   onBeforeCapture,
   onSuccess,
   onError,
@@ -45,6 +46,7 @@ export function PayPalButtons({
   const [loading, setLoading] = useState(true);
   const [cardEligible, setCardEligible] = useState(false);
   const [cardSubmitting, setCardSubmitting] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const orderIdRef = useRef<string | null>(null);
   const checkoutDetailsRef = useRef({
@@ -236,7 +238,7 @@ export function PayPalButtons({
   }, [clientId, currency]);
 
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       {loading && (
         <div className={`${payPalButtonClass} pointer-events-none opacity-70`}>
           <Spinner className="h-4 w-4" />
@@ -244,7 +246,23 @@ export function PayPalButtons({
         </div>
       )}
       {error && <Alert>{error}</Alert>}
-      <div className={cardEligible ? "space-y-3" : "hidden"}>
+      {collapseCard && cardEligible && (
+        <button
+          type="button"
+          aria-expanded={cardOpen}
+          onClick={() => setCardOpen((open) => !open)}
+          className="order-2 w-fit cursor-pointer self-center text-xs font-medium text-accent-dark hover:underline"
+        >
+          Pay with card
+        </button>
+      )}
+      <div
+        className={
+          cardEligible && (!collapseCard || cardOpen)
+            ? `space-y-3 ${collapseCard ? "order-3" : ""}`
+            : "hidden"
+        }
+      >
         <p className="text-sm font-medium">Pay with card</p>
         <div className="">
           <div
@@ -291,13 +309,18 @@ export function PayPalButtons({
         >
           {cardSubmitting ? "Processing…" : "Pay with card"}
         </button>
-        <div className="flex items-center gap-3 py-1 text-sm uppercase text-muted">
+        <div
+          className={`items-center gap-3 py-1 text-sm uppercase text-muted ${collapseCard ? "hidden" : "flex"}`}
+        >
           <span className="h-px flex-1 bg-border" />
           <span>or</span>
           <span className="h-px flex-1 bg-border" />
         </div>
       </div>
-      <div ref={containerRef} className={loading ? "hidden" : "min-h-[48px]"} />
+      <div
+        ref={containerRef}
+        className={loading ? "hidden" : `min-h-[48px] ${collapseCard ? "order-1" : ""}`}
+      />
     </div>
   );
 }

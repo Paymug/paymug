@@ -39,7 +39,7 @@ function parseRecordData(value: string): Record<string, FeatureRecordValue> {
 
 export async function getCustomerPortalData(
   email: string,
-  environment: "live" | "sandbox" = "live",
+  environment: "live" | "sandbox",
 ): Promise<CustomerPortalData> {
   const db = await getDb();
   const normalizedEmail = email.trim().toLowerCase();
@@ -75,6 +75,7 @@ export async function getCustomerPortalData(
         typeof data.storeId === "string" ? [data.storeId] : [],
       ),
     ],
+    environment,
   );
   // Payment setup for orders that can buy more seats, keyed by order id.
   const paymentByOrderId = new Map<

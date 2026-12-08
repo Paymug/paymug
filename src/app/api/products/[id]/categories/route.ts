@@ -31,6 +31,7 @@ export async function PATCH(
   const valid = await validateProductCategoryIds(
     user.id,
     user.activeStoreId,
+    user.environment,
     parsed.data.categoryIds,
   );
   if (!valid) return jsonError("Category not found", 404);

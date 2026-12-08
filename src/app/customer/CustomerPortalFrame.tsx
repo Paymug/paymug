@@ -6,7 +6,6 @@ export function CustomerPortalFrame({
   title,
   affiliateEnabled = false,
   branding,
-  mode = "live",
   children,
 }: CustomerPortalFrameProps) {
   return (
@@ -15,7 +14,6 @@ export function CustomerPortalFrame({
         customer={customer}
         affiliateEnabled={affiliateEnabled}
         branding={branding}
-        mode={mode}
       />
       <header className="hidden min-w-0 items-center justify-between gap-4 px-10 lg:col-start-2 lg:row-start-1 lg:flex">
         <h1 className="text-2xl font-medium tracking-[-0.035em]">{title}</h1>

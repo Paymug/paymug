@@ -11,6 +11,7 @@ export async function sendAffiliateApplicationConfirmationEmail(
   return sendCloudflareEmail(
     buildAffiliateApplicationConfirmationEmail(input),
     {
+      environment: input.store.environment,
       name: input.store.name,
       replyTo: input.store.emailReplyTo || input.store.emailFrom,
     },

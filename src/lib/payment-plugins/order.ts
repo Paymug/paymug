@@ -15,6 +15,7 @@ import { sendPurchaseConfirmationEmail } from "@/lib/transactional-emails";
 import type { PluginOrderScope } from "./order.types";
 import { getGatewayName } from "./registry";
 import { completeTransferSubscriptionOrder } from "./transfer-subscription";
+import { getOrderCharge } from "@/lib/currency.utils";
 
 async function findPluginOrder(orderId: string, scope: PluginOrderScope) {
   const order = await findOrderById(orderId);
@@ -34,10 +35,13 @@ export async function completePluginOrder(
 ) {
   const order = await findPluginOrder(event.orderId, scope);
   if (!order) throw new Error("Order not found");
+  const charge = getOrderCharge(order);
+  const paidInFull =
+    event.amount === charge.amount &&
+    event.currency.toUpperCase() === charge.currency;
   if (
     order.status !== "refunded" &&
-    event.amount === order.amount &&
-    event.currency.toUpperCase() === order.currency.toUpperCase() &&
+    paidInFull &&
     (await completeTransferSubscriptionOrder(order, requestUrl))
   ) {
     return order;
@@ -56,10 +60,7 @@ export async function completePluginOrder(
   const product = await findProductForOrder(order);
   // Subscription charges are recorded by syncPluginSubscription.
   if (product && isSubscriptionProduct(product)) return order;
-  if (
-    event.amount !== order.amount ||
-    event.currency.toUpperCase() !== order.currency.toUpperCase()
-  ) {
+  if (!paidInFull) {
     throw new Error("Payment amount mismatch");
   }
   const updated = await updateOrder(order.id, {

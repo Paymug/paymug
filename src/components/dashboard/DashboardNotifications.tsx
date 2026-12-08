@@ -19,6 +19,7 @@ export function DashboardNotifications({
   initialHasUnread,
   initialUnreadCount,
   buttonClassName,
+  mode,
 }: DashboardNotificationsProps) {
   const timeZone = useTimeZone();
   const [open, setOpen] = useState(false);
@@ -29,7 +30,7 @@ export function DashboardNotifications({
   async function toggleNotifications() {
     const nextOpen = !open;
     setOpen(nextOpen);
-    if (nextOpen && hasUnread && (await markNotificationsRead())) {
+    if (nextOpen && hasUnread && (await markNotificationsRead(mode))) {
       setHasUnread(false);
       setUnreadCount(0);
       const readAt = new Date().toISOString();

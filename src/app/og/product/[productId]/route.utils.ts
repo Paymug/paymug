@@ -14,7 +14,7 @@ export async function getProductSocialImage(
       ? product
       : undefined;
   const store = publicProduct
-    ? await getStoreById(publicProduct.storeId, publicProduct.userId)
+    ? await getStoreById(publicProduct.storeId, publicProduct.userId, publicProduct.environment)
     : undefined;
   return createSocialImageResponse(
     publicProduct?.imageUrl || store?.coverImageUrl || store?.logoImageUrl,

@@ -24,6 +24,7 @@ import {
   identifyAnalyticsVisitor,
 } from "@/components/visitor-analytics-tracker.utils";
 import { formatProductPageMoney } from "./product-page.utils";
+import { PaymentMethodLabel } from "./PaymentMethodLabel";
 import type {
   CheckoutClientProps,
   CheckoutPricingPreview,
@@ -35,6 +36,7 @@ import {
 import { ExtraSeatsPicker } from "@/components/ExtraSeatsPicker";
 import { AbandonmentSurvey } from "@/components/AbandonmentSurvey";
 import { DEFAULT_ABANDONMENT_QUESTION } from "@/lib/abandonment";
+import { convertAmount } from "@/lib/currency.utils";
 
 export function CheckoutClient({
   storeId,
@@ -295,6 +297,42 @@ export function CheckoutClient({
     [router],
   );
 
+  /** Wording and look of one method's button when there are several. */
+  function choice(
+    id: string,
+    name: string,
+    conversion?: { currency: string; factor: number },
+  ) {
+    // A converted amount is shown so the buyer knows what they will pay.
+    const money = (amount: number) =>
+      conversion
+        ? formatProductPageMoney(
+            convertAmount(amount, conversion),
+            conversion.currency,
+          )
+        : formatProductPageMoney(amount, currency);
+    const total = conversion ? ` · ${money(pricing.total)}` : "";
+    if (!severalMethods) {
+      return conversion ? { label: `Continue${total}` } : {};
+    }
+    return {
+      variant: "outline" as const,
+      label: (
+        <PaymentMethodLabel
+          id={id}
+          name={name}
+          verb={isSubscription ? "Subscribe" : "Pay"}
+          total={conversion ? money(pricing.total) : undefined}
+          fee={
+            pricing.transactionFeeAmount > 0
+              ? money(pricing.transactionFeeAmount)
+              : undefined
+          }
+        />
+      ),
+    };
+  }
+
   async function onComplete() {
     setSubmitting(true);
     setCompleteError(null);
@@ -472,7 +510,7 @@ export function CheckoutClient({
             onChange={(event) => setMarketingOptIn(event.target.checked)}
             className="mt-1 accent-[var(--accent)]"
           />
-          Send me product updates and offers from this store.
+          Send me product updates and offers
         </label>
         )}
 
@@ -566,10 +604,14 @@ export function CheckoutClient({
         <h3 className="text-sm font-semibold tracking-wide text-foreground">
           {isSubscription ? "Subscription summary" : "Order summary"}
         </h3>
-        {billingSummary && (
+        {/* The "/ month" after the prices already says it. */}
+        {billingSummary && !priceSuffix && (
           <p className="text-xs text-muted">{billingSummary}</p>
         )}
-        <div className="space-y-2 text-sm border-b border-border">
+        <div
+          // Several "Pay with" buttons are outlined, so no line above them.
+          className={`space-y-2 text-sm ${severalMethods && !isFreePurchase ? "" : "border-b border-border"}`}
+        >
           {seatAddOn ? (
             <div className="flex items-start justify-between gap-4 mt-4">
               <ExtraSeatsPicker
@@ -682,6 +724,16 @@ export function CheckoutClient({
           </div>
         ) : isSubscription ? (
           <div className="space-y-2">
+            {paypalClientId && (
+              <button
+                type="button"
+                className={`${payPalButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                disabled={!paymentReady || submitting}
+                onClick={() => void onSubscribeWithPayPal()}
+              >
+                {submitting ? "Redirecting to PayPal…" : "Subscribe with PayPal"}
+              </button>
+            )}
             {stripeEnabled && (
               <StripeCheckoutButton
                 productId={productId}
@@ -696,31 +748,15 @@ export function CheckoutClient({
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady || submitting}
                 label="Subscribe with Stripe"
+                {...choice("stripe", "Stripe")}
               />
-            )}
-            {stripeEnabled && paypalClientId && (
-              <div className="flex items-center gap-3 py-1 text-xs uppercase tracking-wide text-muted">
-                <span className="h-px flex-1 bg-border" />
-                or
-                <span className="h-px flex-1 bg-border" />
-              </div>
-            )}
-            {paypalClientId && (
-              <button
-                type="button"
-                className={`${payPalButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                disabled={!paymentReady || submitting}
-                onClick={() => void onSubscribeWithPayPal()}
-              >
-                {submitting ? "Redirecting to PayPal…" : "Subscribe with PayPal"}
-              </button>
             )}
             {pluginProviders.map((provider) => (
               <PluginCheckoutButton
                 subscription
                 key={provider.id}
                 provider={provider}
-                several={severalMethods}
+                {...choice(provider.id, provider.name, provider.conversion)}
                 productId={productId}
                 custom={checkoutCustom}
                 customerEmail={email.trim()}
@@ -749,29 +785,6 @@ export function CheckoutClient({
           </div>
         ) : (
           <>
-            {stripeEnabled && (
-              <StripeCheckoutButton
-                productId={productId}
-                customAmount={customAmount}
-                custom={checkoutCustom}
-                customerEmail={email.trim()}
-                customerName={name.trim() || undefined}
-                discountCode={
-                  discountStatus === "valid"
-                    ? discountCode.trim() || undefined
-                    : undefined
-                }
-                marketingOptIn={marketingOptIn}
-                disabled={!paymentReady}
-              />
-            )}
-            {stripeEnabled && paypalClientId && (
-              <div className="flex items-center gap-3 py-1 text-xs uppercase tracking-wide text-muted">
-                <span className="h-px flex-1 bg-border" />
-                or
-                <span className="h-px flex-1 bg-border" />
-              </div>
-            )}
             {paypalClientId && (
               <PayPalButtons
                 productId={productId}
@@ -789,15 +802,33 @@ export function CheckoutClient({
                 mode={mode}
                 currency={currency}
                 disabled={!paypalReady}
+                collapseCard={severalMethods}
                 onBeforeCapture={requestCheckoutEmail}
                 onSuccess={onSuccess}
+              />
+            )}
+            {stripeEnabled && (
+              <StripeCheckoutButton
+                productId={productId}
+                customAmount={customAmount}
+                custom={checkoutCustom}
+                customerEmail={email.trim()}
+                customerName={name.trim() || undefined}
+                discountCode={
+                  discountStatus === "valid"
+                    ? discountCode.trim() || undefined
+                    : undefined
+                }
+                marketingOptIn={marketingOptIn}
+                disabled={!paymentReady}
+                {...choice("stripe", "Stripe")}
               />
             )}
             {pluginProviders.map((provider) => (
               <PluginCheckoutButton
                 key={provider.id}
                 provider={provider}
-                several={severalMethods}
+                {...choice(provider.id, provider.name, provider.conversion)}
                 productId={productId}
                 customAmount={customAmount}
                 custom={checkoutCustom}
@@ -817,6 +848,11 @@ export function CheckoutClient({
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
                 This seller hasn&apos;t connected a payment method yet. A valid
                 free discount can still complete without payment.
+              </p>
+            )}
+            {severalMethods && !paymentReady && (
+              <p className="text-center text-xs text-muted">
+                Enter your details above to pay.
               </p>
             )}
           </>
@@ -848,6 +884,7 @@ export function CheckoutClient({
               <Input
                 label="Email"
                 type="email"
+                required
                 value={promptEmail}
                 autoFocus
                 onChange={(event) => setPromptEmail(event.target.value)}

@@ -32,8 +32,11 @@ export function getNotificationAccentClass(type: NotificationType) {
   return "bg-accent";
 }
 
-export async function markNotificationsRead() {
-  const response = await fetch("/api/notifications", { method: "PATCH" });
+export async function markNotificationsRead(mode?: "sandbox" | "live") {
+  const query = mode ? `?mode=${mode}` : "";
+  const response = await fetch(`/api/notifications${query}`, {
+    method: "PATCH",
+  });
   return response.ok;
 }
 

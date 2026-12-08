@@ -62,7 +62,7 @@ export const getSetupChecklist = cache(
         getPayPalCredentials(userId, "live", storeId),
         getStripeCredentials(userId, "sandbox", storeId),
         getStripeCredentials(userId, "live", storeId),
-        getGitHubConnection(userId, storeId),
+        getGitHubConnection(userId, environment ?? "live", storeId),
         listProductSummariesByUser(userId, storeId, environment),
         // Only sandbox orders count; skip the query when scoped to live.
         !environment || environment === "sandbox"
@@ -70,7 +70,7 @@ export const getSetupChecklist = cache(
           : Promise.resolve(false),
         getRuntimeConfiguration(),
         getGitHubOAuthHostname(userId),
-        storeId ? getStoreById(storeId, userId) : undefined,
+        storeId ? getStoreById(storeId, userId, environment ?? "live") : undefined,
       ]);
     const publishedProducts = products.filter(
       (product) => product.status === "published"
@@ -256,7 +256,10 @@ export const getSetupChecklist = cache(
             description:
               "Ensures completed payments and subscription status changes are processed reliably.",
             complete: liveWebhookReady,
-            required: Boolean(liveConnection),
+            // Transfers can be marked as paid by hand.
+            required:
+              Boolean(liveConnection) &&
+              !(plugin && !plugin.builtIn && plugin.transfer),
             actionLabel: "Set up webhook",
             href: "/dashboard/settings/payments?mode=live",
           },

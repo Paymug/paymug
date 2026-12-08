@@ -110,7 +110,7 @@ export default async function DashboardPage({
         ["campaigns", "affiliate-clicks", "affiliate-referrals", "affiliate-payouts"],
         env,
       ),
-      getStoreById(user.activeStoreId, user.id),
+      getStoreById(user.activeStoreId, user.id, user.environment),
     ]);
   const gatewayReady = await hasReadyPaymentMethod(
     store,

@@ -2,5 +2,7 @@
 import type { Plugin } from "@paymug/plugin-sdk";
 import plugin0 from "../../packages/plugin-paypal/src/index";
 import plugin1 from "../../packages/plugin-stripe/src/index";
+import plugin2 from "../../packages/plugin-apipay/src/index";
+import plugin3 from "../../packages/plugin-wise/src/index";
 
-export const installedPlugins: Plugin[] = [plugin0, plugin1];
+export const installedPlugins: Plugin[] = [plugin0, plugin1, plugin2, plugin3];

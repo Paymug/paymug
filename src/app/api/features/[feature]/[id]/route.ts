@@ -317,14 +317,17 @@ export async function PATCH(
     ["active", "rejected"].includes(updated.status)
   ) {
     const storeId = String(updated.data.storeId || user.activeStoreId);
-    const store = await getStoreById(storeId, user.id);
+    const store = await getStoreById(storeId, user.id, user.environment);
     if (store) {
       await sendAffiliateDecisionEmail({
         store,
         affiliate: updated,
         decision: updated.status === "active" ? "approved" : "rejected",
         message: String(updated.data.rejectionMessage || "") || undefined,
-        portalUrl: new URL("/customer/affiliate", req.url).toString(),
+        portalUrl: new URL(
+          modePath(user.environment, "/customer/affiliate"),
+          req.url,
+        ).toString(),
       });
     }
   }

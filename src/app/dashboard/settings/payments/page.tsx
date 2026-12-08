@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Alert, Spinner } from "@/components/ui";
 import type { PaymentProviderResponse } from "./page.types";
 import { PaymentMethodList } from "./PaymentMethodList";
-import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import {
   fetchPaymentProvider,
   savePaymentMethods,
@@ -78,11 +77,7 @@ export default function PaymentsPage() {
   return (
     <>
       <h1 className="sr-only">Payments</h1>
-      <SectionHeader
-        eyebrow="Payment setup"
-        title="Payment methods"
-        description="Choose which methods customers see at checkout."
-      />
+      <p className="py-6 text-sm text-[#74748f]">Choose which methods customers see at checkout.</p>
       <PaymentMethodList
         methods={methods}
         enabled={enabled}

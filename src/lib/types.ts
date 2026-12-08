@@ -65,6 +65,8 @@ export interface PublicUser {
 export interface Store {
   id: string;
   userId: string;
+  /** Which version of the store these settings are. */
+  environment: PayPalMode;
   name: string;
   slug: string;
   domain?: string;
@@ -199,6 +201,7 @@ export interface ProductCategory {
   id: string;
   userId: string;
   storeId: string;
+  environment: PayPalMode;
   name: string;
   slug: string;
   description: string;
@@ -243,6 +246,9 @@ export interface Order {
   githubRepoName?: string | null;
   amount: number; // cents
   currency: string;
+  /** What the buyer pays when it was converted from `amount`. */
+  chargeAmount?: number;
+  chargeCurrency?: string;
   status: OrderStatus;
   customerEmail: string;
   customerName?: string;
@@ -279,6 +285,7 @@ export interface Order {
 
 export interface GitHubConnection {
   userId: string;
+  environment: "sandbox" | "live";
   githubUserId: string;
   login: string;
   accessTokenEncrypted: string;

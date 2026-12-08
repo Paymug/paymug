@@ -70,7 +70,10 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
     custom[variantCustomKey] = requestedVariant;
   }
 
-  const baseProduct = await findProductByPublicIdentifier(productId);
+  const baseProduct = await findProductByPublicIdentifier(
+    productId,
+    await getRequestMode(),
+  );
   if (!baseProduct) notFound();
   const product = effectiveProduct(baseProduct, custom);
   const wrongModeAddress = product.environment !== (await getRequestMode());
@@ -89,7 +92,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
 
   const [seller, store] = await Promise.all([
     findUserById(product.userId),
-    getStoreById(product.storeId, product.userId),
+    getStoreById(product.storeId, product.userId, product.environment),
   ]);
   if (!seller || !store) notFound();
 
@@ -175,7 +178,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
     <div className="h-dvh overflow-y-auto bg-white lg:h-auto lg:min-h-screen lg:overflow-visible">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && !isSandbox && !isPreview}
+        enabled={store.analyticsEnabled && !isPreview}
       />
       {isPreview && (
         <div className="bg-amber-100 px-6 py-2 text-center text-sm text-amber-900">

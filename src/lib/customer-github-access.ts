@@ -106,6 +106,7 @@ export async function inviteCustomerGitHubAccess(
   const username = await resolveGitHubBuyerIdentity(
     order.userId,
     order.storeId,
+    order.environment,
     identity,
   );
   const pendingOrder =

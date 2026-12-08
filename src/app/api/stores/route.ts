@@ -16,8 +16,8 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
   const [store, stores] = await Promise.all([
-    getActiveStoreForUser(user.id, user.activeStoreId),
-    listStoresByUser(user.id),
+    getActiveStoreForUser(user.id, user.activeStoreId, user.environment),
+    listStoresByUser(user.id, user.environment),
   ]);
   return Response.json({ store, stores });
 }
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return jsonError(parsed.error.issues[0]?.message || "Invalid store");
   }
-  const existingStores = await listStoresByUser(user.id);
+  const existingStores = await listStoresByUser(user.id, user.environment);
   if (existingStores.length > 0) {
     const denied = await requireProFeature("multi_store");
     if (denied) return denied;

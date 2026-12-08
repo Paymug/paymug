@@ -17,7 +17,7 @@ const createSchema = z.object({
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
-  return Response.json({ keys: await listApiKeys(user.id) });
+  return Response.json({ keys: await listApiKeys(user.id, user.environment) });
 }
 
 export async function POST(req: Request) {
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
   }
   const created = await createApiKey(
     user.id,
+    user.environment,
     parsed.data.name,
     parsed.data.scopes,
     parsed.data.expiresAt

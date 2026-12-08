@@ -11,6 +11,7 @@ export interface TransactionalEmailContent {
 }
 
 export interface EmailSenderOptions {
+  environment?: "sandbox" | "live";
   replyTo?: string;
   name?: string;
 }

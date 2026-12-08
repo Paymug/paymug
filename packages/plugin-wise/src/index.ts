@@ -42,7 +42,8 @@ const tokenName = (mode: PaymentMode) =>
   `WISE_${mode.toUpperCase()}_API_TOKEN`;
 
 function envFor(mode: PaymentMode) {
-  return { required: [tokenName(mode)], webhook: [] };
+  // Bank details are enough to sell; the token only confirms payments for us.
+  return { required: [], webhook: [tokenName(mode)] };
 }
 
 function isSignedByWise(body: string, signature: string | null, mode: PaymentMode) {
@@ -59,7 +60,8 @@ export default definePaymentProvider({
   allowedHosts: ["api.wise.com", "api.wise-sandbox.com"],
   settings: [...FIELDS, REMINDER_DAYS_FIELD],
   setupSteps: [
-    "In Wise, create an API token and add it to the environment variable above.",
+    "Optional: skip these steps and use Mark as paid in Orders after the money arrives.",
+    "For automatic confirmation, create an API token in Wise and add it to the environment variable above.",
     "Subscribe the webhook URL to balance update events (balances#update, version 4.0.0) for your Wise profile.",
   ],
 

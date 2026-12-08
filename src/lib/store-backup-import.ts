@@ -48,7 +48,10 @@ export async function importStoreBackup(
       db.query.products.findMany({ columns: { id: true, slug: true, storeId: true } }),
       db.query.orders.findMany({ columns: { id: true, storeId: true } }),
       db.query.featureRecords.findMany({ columns: { id: true, data: true } }),
-      db.query.customerAccounts.findMany({ columns: { id: true, email: true } }),
+      db.query.customerAccounts.findMany({
+        columns: { id: true, email: true },
+        where: eq(customerAccounts.environment, options.environment),
+      }),
       db.query.checkoutReminders.findMany({
         columns: {
           id: true,
@@ -135,7 +138,19 @@ export async function importStoreBackup(
   );
   const customerIds = new Map<string, string>();
   let reusedCustomers = 0;
+  // A backup can hold a sandbox and a live account for one email; the import
+  // goes into one mode, so it keeps one of them.
+  const backupCustomers = new Map<string, (typeof backup.data.customers)[number]>();
   for (const customer of backup.data.customers) {
+    const key = customer.email.toLowerCase();
+    if (
+      !backupCustomers.has(key) ||
+      (customer.environment ?? "live") === options.environment
+    ) {
+      backupCustomers.set(key, customer);
+    }
+  }
+  for (const customer of backupCustomers.values()) {
     const existing = existingCustomersByEmail.get(customer.email.toLowerCase());
     if (options.preserveIds && existing && existing.id !== customer.id) {
       throw new Error(`Customer email ${customer.email} already belongs to another ID`);
@@ -146,6 +161,10 @@ export async function importStoreBackup(
     } else {
       customerIds.set(customer.id, options.preserveIds ? customer.id : uid());
     }
+  }
+  for (const customer of backup.data.customers) {
+    const kept = backupCustomers.get(customer.email.toLowerCase())!;
+    customerIds.set(customer.id, customerIds.get(kept.id)!);
   }
 
   const existingProductSlugOwners = new Map(
@@ -287,9 +306,13 @@ export async function importStoreBackup(
       data,
     };
   });
-  const importedCustomers = backup.data.customers
+  const importedCustomers = [...backupCustomers.values()]
     .filter((source) => options.preserveIds || !existingCustomersByEmail.has(source.email.toLowerCase()))
-    .map((source) => ({ ...source, id: customerIds.get(source.id)! }));
+    .map((source) => ({
+      ...source,
+      id: customerIds.get(source.id)!,
+      environment: options.environment,
+    }));
 
   if (options.preserveIds) {
     const existingReminderOwners = new Map(

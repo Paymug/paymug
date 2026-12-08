@@ -13,11 +13,11 @@ import { StorefrontLayoutEditor } from "./StorefrontLayoutEditor";
 export default async function StoreSettingsPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
+  const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (!store) return null;
 
   const [categories, allProducts] = await Promise.all([
-    listProductCategories(user.id, store.id),
+    listProductCategories(user.id, store.id, user.environment),
     listProductsByUser(user.id, store.id, user.environment),
   ]);
   const products = allProducts.filter(

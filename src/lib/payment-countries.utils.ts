@@ -42,8 +42,18 @@ export function isCountryAllowed(rule: CountryRule, country?: string) {
   return rule.mode === "only" ? listed : !listed;
 }
 
-/** Cloudflare adds this header; missing in local development. */
+/**
+ * Cloudflare adds this header. It is missing in local development, where
+ * DEV_BUYER_COUNTRY can stand in for it.
+ */
 export function getBuyerCountry(headers: Headers) {
-  const country = headers.get("cf-ipcountry")?.trim().toUpperCase();
+  const country = (
+    headers.get("cf-ipcountry") ||
+    (process.env.NODE_ENV === "development"
+      ? process.env.DEV_BUYER_COUNTRY
+      : undefined)
+  )
+    ?.trim()
+    .toUpperCase();
   return country && COUNTRY_CODES.includes(country) ? country : undefined;
 }

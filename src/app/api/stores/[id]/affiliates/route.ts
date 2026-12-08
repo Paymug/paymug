@@ -32,7 +32,7 @@ export async function POST(
   const denied = await requireProFeature("affiliates");
   if (denied) return denied;
   const { id: storeSlug } = await params;
-  const store = await getStoreBySlug(storeSlug);
+  const store = await getStoreBySlug(storeSlug, await getRequestMode());
   if (!store?.affiliatesEnabled) return jsonError("Not found", 404);
   const seller = await findUserById(store.userId);
   if (!seller) return jsonError("Not found", 404);

@@ -22,3 +22,10 @@ export function modePath(mode: PayPalMode, path: string): string {
   if (mode !== "sandbox") return `${bare}${rest}`;
   return `${SANDBOX_PREFIX}${bare === "/" ? "" : bare}${rest}`;
 }
+
+/** Browser only: keeps a request on the same side as the page that makes it. */
+export function pagePath(path: string): string {
+  return isSandboxPath(window.location.pathname)
+    ? modePath("sandbox", path)
+    : path;
+}

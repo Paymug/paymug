@@ -16,20 +16,22 @@ import { getPluginSettings } from "@/lib/payment-plugins/settings";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById, updateStore } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
+import type { PayPalMode } from "@/lib/types";
 
 async function listPluginProviders(
   userId: string,
   storeId: string,
-  requestUrl: string
+  requestUrl: string,
+  mode: PayPalMode,
 ) {
   return Promise.all(
     // PayPal and Stripe have their own setup cards.
     listPlugins("payment").filter((plugin) => !plugin.builtIn).map(async (plugin) => {
       const [sandbox, live] = await Promise.all(
-        (["sandbox", "live"] as const).map(async (mode) => ({
-          ...(await getPluginStatus(plugin, mode, storeId)),
+        (["sandbox", "live"] as const).map(async (statusMode) => ({
+          ...(await getPluginStatus(plugin, statusMode, storeId)),
           webhookUrl: await getRuntimeAbsoluteUrl(
-            getPluginWebhookPath(plugin.id, userId, mode),
+            getPluginWebhookPath(plugin.id, userId, statusMode),
             requestUrl
           ),
         }))
@@ -44,9 +46,10 @@ async function listPluginProviders(
         sandbox,
         live,
         fields: plugin.settings || [],
-        countryRule: await getCountryRule(storeId, plugin.id),
-        settings: await getPluginSettings(plugin, storeId),
+        countryRule: await getCountryRule(storeId, plugin.id, mode),
+        settings: await getPluginSettings(plugin, storeId, mode),
         setupSteps: plugin.setupSteps || [],
+        canTestWebhook: !plugin.builtIn && Boolean(plugin.testWebhook),
       };
     })
   );
@@ -55,12 +58,12 @@ async function listPluginProviders(
 export async function GET(request: Request) {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return jsonError("Store not found", 404);
   const [enabled, methods, plugins] = await Promise.all([
     getStorePaymentMethods(store),
     listPaymentMethodOptions(store.id),
-    listPluginProviders(user.id, store.id, request.url),
+    listPluginProviders(user.id, store.id, request.url, store.environment),
   ]);
   return Response.json({ enabled, methods, plugins });
 }
@@ -77,7 +80,7 @@ export async function POST(request: Request) {
   if (!user) return jsonError("Unauthorized", 401);
   const parsed = methodsSchema.safeParse(await request.json());
   if (!parsed.success) return jsonError("Choose at least one payment method");
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return jsonError("Store not found", 404);
   const enabled = [...new Set(parsed.data.enabled)];
   const [current, methods] = await Promise.all([
@@ -91,10 +94,10 @@ export async function POST(request: Request) {
       !current.includes(method.id)
   );
   if (unready) return jsonError(`Set up ${unready.name} first`, 409);
-  await saveStorePaymentMethods(store.id, enabled);
+  await saveStorePaymentMethods(store, enabled);
   // The store keeps one main provider for the setup checklist.
   if (!enabled.includes(store.paymentGateway)) {
-    await updateStore(store.id, user.id, { paymentGateway: enabled[0] });
+    await updateStore(store.id, user.id, { paymentGateway: enabled[0] }, user.environment);
   }
   return Response.json({ enabled });
 }

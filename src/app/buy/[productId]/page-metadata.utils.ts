@@ -10,19 +10,23 @@ import {
 } from "@/lib/public-page-metadata";
 import { getStoreById } from "@/lib/stores";
 import type { BuyPageProps } from "./page.types";
+import { getRequestMode } from "@/lib/request-mode";
 
 export async function generateProductMetadata({
   params,
 }: BuyPageProps): Promise<Metadata> {
   const { productId } = await params;
-  const product = await findProductByPublicIdentifier(productId);
+  const product = await findProductByPublicIdentifier(
+    productId,
+    await getRequestMode(),
+  );
   if (!product) {
     return {
       title: "Product not found",
       robots: { index: false, follow: false },
     };
   }
-  const store = await getStoreById(product.storeId, product.userId);
+  const store = await getStoreById(product.storeId, product.userId, product.environment);
   const storeName = store?.name || "Store";
   const productDescription = getProductDescriptionPlainText(
     product.description,

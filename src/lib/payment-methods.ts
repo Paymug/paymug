@@ -11,30 +11,15 @@ import {
 import { isPluginReady } from "./payment-plugins/host";
 import { getPlugin, listPlugins } from "./payment-plugins/registry";
 import type { CountryRule, PaymentMethodOption } from "./payment-methods.types";
-import type { PayPalMode } from "./types";
+import { readModeSetting, writeModeSetting } from "./mode-settings";
+import type { PayPalMode, Store } from "./types";
+
+type StorePaymentChoice = Pick<Store, "id" | "paymentGateway" | "environment">;
 
 const storeKey = (storeId: string) => `store-payments:${storeId}`;
 const productKey = (productId: string) => `product-payments:${productId}`;
 const countryKey = (storeId: string, pluginId: string) =>
   `plugin-countries:${storeId}:${pluginId}`;
-
-async function readValue(key: string): Promise<unknown> {
-  const db = await getDb();
-  const row = await db.query.appMeta.findFirst({ where: eq(appMeta.key, key) });
-  return row ? JSON.parse(row.value) : undefined;
-}
-
-async function writeValue(key: string, value: unknown) {
-  const db = await getDb();
-  const values = {
-    value: JSON.stringify(value),
-    updatedAt: new Date().toISOString(),
-  };
-  await db
-    .insert(appMeta)
-    .values({ key, ...values })
-    .onConflictDoUpdate({ target: appMeta.key, set: values });
-}
 
 function toIds(value: unknown) {
   return Array.isArray(value)
@@ -47,21 +32,23 @@ export function isKnownPaymentMethod(id: string) {
 }
 
 /** Methods the store offers. Stores that never chose keep their one provider. */
-export async function getStorePaymentMethods(store: {
-  id: string;
-  paymentGateway: string;
-}) {
-  const saved = toIds(await readValue(storeKey(store.id)));
+export async function getStorePaymentMethods(store: StorePaymentChoice) {
+  const saved = toIds(
+    await readModeSetting(storeKey(store.id), store.environment),
+  );
   return saved.length ? saved : [store.paymentGateway];
 }
 
-export async function saveStorePaymentMethods(storeId: string, ids: string[]) {
-  await writeValue(storeKey(storeId), ids);
+export async function saveStorePaymentMethods(
+  store: StorePaymentChoice,
+  ids: string[],
+) {
+  await writeModeSetting(storeKey(store.id), store.environment, ids);
 }
 
 /** Null when the product follows the store. */
 export async function getProductPaymentMethods(productId: string) {
-  const saved = toIds(await readValue(productKey(productId)));
+  const saved = toIds(await readModeSetting(productKey(productId), "live"));
   return saved.length ? saved : null;
 }
 
@@ -69,7 +56,7 @@ export async function saveProductPaymentMethods(
   productId: string,
   ids: string[] | null,
 ) {
-  if (ids?.length) return writeValue(productKey(productId), ids);
+  if (ids?.length) return writeModeSetting(productKey(productId), "live", ids);
   const db = await getDb();
   await db.delete(appMeta).where(eq(appMeta.key, productKey(productId)));
 }
@@ -82,22 +69,28 @@ export async function copyProductPaymentMethods(fromId: string, toId: string) {
 export async function getCountryRule(
   storeId: string,
   pluginId: string,
+  mode: PayPalMode,
 ): Promise<CountryRule> {
-  return parseCountryRule(await readValue(countryKey(storeId, pluginId)));
+  return parseCountryRule(
+    await readModeSetting(countryKey(storeId, pluginId), mode),
+  );
 }
 
 export async function saveCountryRule(
   storeId: string,
   pluginId: string,
+  mode: PayPalMode,
   input: unknown,
 ) {
-  await writeValue(countryKey(storeId, pluginId), parseCountryRule(input));
+  await writeModeSetting(
+    countryKey(storeId, pluginId),
+    mode, parseCountryRule(input));
 }
 
 /** The product's methods that this buyer's country may use. */
 export async function listCheckoutMethods(
   product: { id: string; storeId?: string },
-  store: { id: string; paymentGateway: string },
+  store: StorePaymentChoice,
   headers: Headers,
 ) {
   const ids =
@@ -107,7 +100,7 @@ export async function listCheckoutMethods(
   const allowed = await Promise.all(
     ids.map(async (id) => {
       if (!getPlugin(id, "payment")) return false;
-      return isCountryAllowed(await getCountryRule(store.id, id), country);
+      return isCountryAllowed(await getCountryRule(store.id, id, store.environment), country);
     }),
   );
   return ids.filter((_, index) => allowed[index]);
@@ -115,7 +108,7 @@ export async function listCheckoutMethods(
 
 export async function isCheckoutMethodAllowed(
   product: { id: string; storeId?: string },
-  store: { id: string; paymentGateway: string } | undefined,
+  store: StorePaymentChoice | undefined,
   method: string,
   headers: Headers,
 ) {
@@ -125,7 +118,7 @@ export async function isCheckoutMethodAllowed(
 
 /** True when at least one of the store's methods can take payments. */
 export async function hasReadyPaymentMethod(
-  store: { id: string; paymentGateway: string } | undefined,
+  store: StorePaymentChoice | undefined,
   mode: PayPalMode,
 ) {
   const ids = store ? await getStorePaymentMethods(store) : ["paypal"];

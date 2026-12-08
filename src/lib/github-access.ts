@@ -1,5 +1,8 @@
 import "server-only";
 
+import { and, eq, inArray } from "drizzle-orm";
+import { getDb } from "@/db";
+import { featureRecords } from "@/db/schema";
 import { decryptSecret } from "./crypto";
 import {
   findOrderById,
@@ -10,6 +13,7 @@ import {
 } from "./db";
 import {
   listFeatureRecords,
+  mapFeatureRecord,
   updateFeatureRecord,
 } from "./feature-records";
 import {
@@ -116,6 +120,7 @@ export async function grantGitHubOrderAccess(
 
   const connection = await getGitHubConnection(
     order.userId,
+    order.environment,
     order.storeId
   );
   if (!connection) {
@@ -207,6 +212,7 @@ export async function revokeGitHubOrderAccess(
 
   const connection = await getGitHubConnection(
     order.userId,
+    order.environment,
     order.storeId
   );
   if (!connection) {
@@ -300,10 +306,27 @@ export async function revokeProductGitHubAccess(
   }
 }
 
-export async function revokeAllGitHubAccess(userId: string): Promise<void> {
+export async function revokeAllGitHubAccess(
+  userId: string,
+  environment: "sandbox" | "live",
+): Promise<void> {
   const targets = await getGitHubAccessTargets(userId);
+  // GitHub itself has no sandbox: keep access that the other mode still gives.
+  const keptByOtherMode = targets.filter(
+    (target) =>
+      target.order.environment !== environment &&
+      target.order.githubUsername &&
+      target.order.githubAccessStatus !== "revoked",
+  );
   const managedTargets = targets.filter(
     (target) =>
+      target.order.environment === environment &&
+      !keptByOtherMode.some(
+        (other) =>
+          other.order.githubUsername === target.order.githubUsername &&
+          other.product.githubRepoOwner === target.product.githubRepoOwner &&
+          other.product.githubRepoName === target.product.githubRepoName,
+      ) &&
       target.order.githubAccessManaged &&
       target.order.githubUsername &&
       hasGitHubDelivery(target.product) &&
@@ -321,55 +344,101 @@ export async function revokeAllGitHubAccess(userId: string): Promise<void> {
   }
 }
 
-export async function reconcileExpiredGitHubLicenses(
-  userId: string
+/** Merges `changes` into a license without sending a webhook. */
+async function saveLicenseNote(
+  license: FeatureRecord,
+  changes: Record<string, unknown>
 ): Promise<void> {
-  const licenses = await listFeatureRecords(userId, "licenses");
-  const expiredStandardLicenses = licenses.filter((license) => {
-    if (getLicenseEntitlementSummary(license).perpetual) return false;
-    const expiresAt = String(license.data.expiresAt || "");
-    return (
-      (license.status === "active" || license.status === "expired") &&
-      Boolean(expiresAt) &&
-      new Date(expiresAt) <= new Date()
-    );
-  });
-  const expiredPerpetualUpdates = licenses.filter((license) => {
-    const entitlement = getLicenseEntitlementSummary(license);
-    return (
-      license.status === "active" &&
-      entitlement.perpetual &&
-      !entitlement.updatesActive &&
-      license.data.updatesStatus !== "expired"
-    );
-  });
+  const db = await getDb();
+  await db
+    .update(featureRecords)
+    .set({ data: JSON.stringify({ ...license.data, ...changes }) })
+    .where(eq(featureRecords.id, license.id));
+}
 
-  for (const license of expiredStandardLicenses) {
-    const updated =
-      license.status === "expired"
-        ? license
-        : (await updateFeatureRecord(license.id, userId, {
+/**
+ * Removes repository access for licenses that have expired. Run once a day.
+ * Each expiry is handled once: standard licenses note the date handled in
+ * `accessRemovedFor` (so a renewed license is picked up again), perpetual ones
+ * use `updatesStatus`. Failures are retried on a later run, after the others.
+ */
+export async function reconcileExpiredGitHubLicenses(
+  limit = 20
+): Promise<{ processed: number; failed: number; remaining: number }> {
+  const db = await getDb();
+  const rows = await db.query.featureRecords.findMany({
+    where: and(
+      eq(featureRecords.feature, "licenses"),
+      inArray(featureRecords.status, ["active", "expired"])
+    ),
+  });
+  const now = new Date();
+  const pending = rows
+    .map(mapFeatureRecord)
+    .flatMap((license) => {
+      const entitlement = getLicenseEntitlementSummary(license, now);
+      const expiresAt = String(
+        (entitlement.perpetual
+          ? entitlement.updatesExpireAt
+          : license.data.expiresAt) || ""
+      );
+      const due = entitlement.perpetual
+        ? license.status === "active" &&
+          !entitlement.updatesActive &&
+          license.data.updatesStatus !== "expired"
+        : Boolean(expiresAt) &&
+          new Date(expiresAt) <= now &&
+          license.data.accessRemovedFor !== expiresAt;
+      const failedAt = String(license.data.accessRemovalFailedAt || "");
+      return due
+        ? [{ license, perpetual: entitlement.perpetual, expiresAt, failedAt }]
+        : [];
+    })
+    // Never failed first, then the most recently expired.
+    .sort(
+      (a, b) =>
+        a.failedAt.localeCompare(b.failedAt) ||
+        b.expiresAt.localeCompare(a.expiresAt)
+    );
+
+  const batch = pending.slice(0, limit);
+  let failed = 0;
+  for (const { license, perpetual, expiresAt } of batch) {
+    let current = license;
+    try {
+      if (!perpetual && license.status === "active") {
+        current =
+          (await updateFeatureRecord(license.id, license.userId, {
             status: "expired",
           })) || license;
-    try {
-      await syncGitHubAccessForLicense(updated, false);
+      }
+      await syncGitHubAccessForLicense(current, false);
+      if (perpetual) {
+        await updateFeatureRecord(license.id, license.userId, {
+          data: {
+            ...current.data,
+            accessRemovalFailedAt: null,
+            updatesStatus: "expired",
+            updatesExpiredAt: now.toISOString(),
+          },
+        });
+      } else {
+        await saveLicenseNote(current, {
+          accessRemovedFor: expiresAt,
+          accessRemovalFailedAt: null,
+        });
+      }
     } catch (error) {
+      failed += 1;
       console.error("GitHub access reconciliation failed", error);
-    }
-  }
-
-  for (const license of expiredPerpetualUpdates) {
-    try {
-      await syncGitHubAccessForLicense(license, false);
-      await updateFeatureRecord(license.id, userId, {
-        data: {
-          ...license.data,
-          updatesStatus: "expired",
-          updatesExpiredAt: new Date().toISOString(),
-        },
+      await saveLicenseNote(current, {
+        accessRemovalFailedAt: now.toISOString(),
       });
-    } catch (error) {
-      console.error("GitHub update access reconciliation failed", error);
     }
   }
+  return {
+    processed: batch.length - failed,
+    failed,
+    remaining: pending.length - batch.length,
+  };
 }

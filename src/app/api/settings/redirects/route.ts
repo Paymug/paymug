@@ -11,7 +11,7 @@ const schema = z.object({
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ allowedRedirectDomains: store.allowedRedirectDomains });
 }
@@ -34,7 +34,8 @@ export async function PATCH(request: Request) {
   }
   const store = await updateStore(user.activeStoreId, user.id, {
     allowedRedirectDomains: domains,
-  });
+  },
+    user.environment,);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ allowedRedirectDomains: store.allowedRedirectDomains });
 }

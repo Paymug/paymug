@@ -5,6 +5,7 @@ import type { Product } from "@/lib/types";
 import { isPluginReady } from "./host";
 import { getPlugin } from "./registry";
 import { getPluginSettings } from "./settings";
+import { resolvePluginCharge } from "./charge";
 
 /** Plugin buttons that can take this product's payment. */
 export async function listCheckoutPlugins(
@@ -12,7 +13,6 @@ export async function listCheckoutPlugins(
   product: Product,
   amount: number,
 ) {
-  const currency = product.currency.toUpperCase();
   const providers = await Promise.all(
     methods.map(async (id) => {
       const plugin = getPlugin(id, "payment");
@@ -20,26 +20,28 @@ export async function listCheckoutPlugins(
         !plugin ||
         // PayPal and Stripe draw their own buttons.
         plugin.builtIn ||
-        (plugin.currencies && !plugin.currencies.includes(currency)) ||
         !(await isPluginReady(id, product.environment, product.storeId, "payment"))
       ) {
         return undefined;
       }
-      const settings = await getPluginSettings(plugin, product.storeId);
-      if (plugin.transfer?.unavailable?.(settings, { amount, currency })) {
+      const settings = await getPluginSettings(plugin, product.storeId, product.environment);
+      const charge = await resolvePluginCharge(plugin, settings, product, amount);
+      // Hosted subscriptions bill in the product's currency only.
+      if (!charge || (charge.converted && isSubscriptionProduct(product) && !plugin.transfer)) {
         return undefined;
       }
-      // Transfers cannot run a free trial.
       const subscriptions = Boolean(
-        plugin.subscriptions ||
-          (plugin.transfer?.renewals && product.trialDays === 0),
+        plugin.subscriptions || plugin.transfer?.renewals,
       );
       if (isSubscriptionProduct(product) && !subscriptions) return undefined;
       return {
         id: plugin.id,
-        name: plugin.name,
+        name: plugin.checkoutName || plugin.name,
         subscriptions,
         transfer: Boolean(plugin.transfer),
+        conversion: charge.converted
+          ? { currency: charge.currency, factor: charge.factor }
+          : undefined,
       };
     }),
   );

@@ -4,15 +4,18 @@ import { getCustomerSession } from "@/lib/customer-auth";
 import { getCustomerPortalData } from "@/lib/customer-portal";
 import { CustomerPortalFrame } from "../CustomerPortalFrame";
 import { CustomerAccountMenu } from "./CustomerAccountMenu";
+import { modePath } from "@/lib/store-mode.utils";
+import { getRequestMode } from "@/lib/request-mode";
 
 export default async function CustomerAccountLayout({
   children,
 }: {
   children: ReactNode;
 }) {
+  const mode = await getRequestMode();
   const customer = await getCustomerSession();
-  if (!customer) redirect("/customer/login");
-  const portal = await getCustomerPortalData(customer.email);
+  if (!customer) redirect(modePath(mode, "/customer/login"));
+  const portal = await getCustomerPortalData(customer.email, mode);
 
   return (
     <CustomerPortalFrame

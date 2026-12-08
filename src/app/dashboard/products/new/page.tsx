@@ -7,9 +7,9 @@ import { listProductCategories } from "@/lib/product-categories";
 export default async function NewProductPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
+  const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (!store) return null;
-  const categories = await listProductCategories(user.id, store.id);
+  const categories = await listProductCategories(user.id, store.id, user.environment);
 
   return (
     <div className={`${dashboardPageClass} !max-w-6xl`}>

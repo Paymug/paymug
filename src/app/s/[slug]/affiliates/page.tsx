@@ -53,7 +53,7 @@ export default async function AffiliateProgramPage({
   params,
 }: AffiliateProgramPageProps) {
   const { slug } = await params;
-  const store = await getStoreBySlug(slug);
+  const store = await getStoreBySlug(slug, await getRequestMode());
   if (!store?.affiliatesEnabled || !(await hasProFeature("affiliates"))) {
     notFound();
   }
@@ -63,7 +63,7 @@ export default async function AffiliateProgramPage({
   const [allProducts, storePages, primaryStore] = await Promise.all([
     listProductsByUser(store.userId, store.id, environment),
     listStorePages(store.userId, store.id, environment),
-    getPrimaryStore(),
+    getPrimaryStore(await getRequestMode()),
   ]);
   const storefrontBasePath = getStorefrontBasePath(store, primaryStore, environment);
   const products = allProducts.filter(
@@ -81,7 +81,7 @@ export default async function AffiliateProgramPage({
     <div className="landing-page min-h-screen">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && environment !== "sandbox"}
+        enabled={store.analyticsEnabled}
       />
       {environment === "sandbox" && <StoreTestModeRibbon />}
       <main>

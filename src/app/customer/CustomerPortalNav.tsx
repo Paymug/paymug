@@ -16,6 +16,7 @@ import { isCustomerPortalNavItemActive } from "./customer-portal.utils";
 import type { CustomerPortalNavProps } from "./CustomerPortalNav.types";
 import Powered from "@/components/PoweredBy";
 import { modePath } from "@/lib/store-mode.utils";
+import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
 const navItems = [
   { href: "/customer", label: "Home", icon: Home01Icon },
@@ -55,8 +56,8 @@ export function CustomerPortalNav({
   customer,
   affiliateEnabled,
   branding,
-  mode = "live",
 }: CustomerPortalNavProps) {
+  const mode = useCustomerMode();
   const pathname = usePathname();
   const customerNavItems = [...navItems, accountNavItem];
   const visibleNavItems = [
@@ -93,7 +94,7 @@ export function CustomerPortalNav({
           {customerNavItems.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
-              href={href === "/customer" ? modePath(mode, href) : href}
+              href={modePath(mode, href)}
               className={`mb-1 flex min-h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition ${
                 isCustomerPortalNavItemActive(pathname, href)
                   ? "bg-[#f7f7f8] text-[#333]"
@@ -112,7 +113,7 @@ export function CustomerPortalNav({
               {affiliateNavItems.map(({ href, label, icon: Icon }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={modePath(mode, href)}
                   className={`mb-1 flex min-h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-medium transition ${
                     isCustomerPortalNavItemActive(pathname, href)
                       ? "bg-[#f7f7f8] text-[#333]"
@@ -183,7 +184,7 @@ export function CustomerPortalNav({
           {visibleNavItems.map(({ href, label }) => (
             <Link
               key={href}
-              href={href === "/customer" ? modePath(mode, href) : href}
+              href={modePath(mode, href)}
               className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${
                 isCustomerPortalNavItemActive(pathname, href)
                   ? "bg-[#fff6d1] text-[#8a6800]"

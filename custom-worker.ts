@@ -5,6 +5,7 @@ import handler from "./.open-next/worker.js";
 import { generateBiweeklyAffiliatePayoutReports } from "./src/worker/affiliate-payout-reports";
 import { processCheckoutReminders } from "./src/worker/checkout-reminders";
 import { processScheduledEmailCampaigns } from "./src/worker/email-campaigns";
+import { runLicenseExpiry } from "./src/worker/license-expiry";
 import { resumeStaleMigrationJobs } from "./src/worker/migration-resume";
 import { runTransferRenewals } from "./src/worker/transfer-renewals";
 import { getStoreDomainRedirect } from "./store-domain-redirect";
@@ -14,7 +15,18 @@ export default {
     const redirect = await getStoreDomainRedirect(request, env.DB);
     return redirect || handler.fetch(request, env, context);
   },
-  scheduled(_event, env, context) {
+  scheduled(event, env, context) {
+    // The daily trigger only expires licenses, so the jobs below never run twice.
+    if (event.cron === "0 0 * * *") {
+      context.waitUntil(
+        runLicenseExpiry(env, (request) =>
+          handler.fetch(request, env, context),
+        ).then((result) => {
+          console.info("Expired licenses processed", result);
+        }),
+      );
+      return;
+    }
     context.waitUntil(
       Promise.all([
         generateBiweeklyAffiliatePayoutReports(env.DB).then((result) => {

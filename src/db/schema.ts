@@ -136,6 +136,9 @@ export const productCategories = sqliteTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
     name: text("name").notNull(),
     slug: text("slug").notNull(),
     description: text("description").notNull().default(""),
@@ -149,6 +152,7 @@ export const productCategories = sqliteTable(
   (table) => [
     uniqueIndex("product_categories_store_slug_idx").on(
       table.storeId,
+      table.environment,
       table.slug,
     ),
     index("product_categories_user_store_idx").on(
@@ -389,6 +393,9 @@ export const orders = sqliteTable(
   githubRepoName: text("github_repo_name"),
   amount: integer("amount").notNull(), // cents
   currency: text("currency").notNull(),
+  // Set when the buyer pays in a converted currency.
+  chargeAmount: integer("charge_amount"),
+  chargeCurrency: text("charge_currency"),
   status: text("status", {
     enum: ["pending", "paid", "failed", "refunded"],
   })
@@ -549,14 +556,19 @@ export const appLicenses = sqliteTable("app_licenses", {
 
 export const githubConnections = sqliteTable("github_connections", {
   userId: text("user_id")
-    .primaryKey()
+    .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  environment: text("environment", { enum: ["sandbox", "live"] })
+    .notNull()
+    .default("live"),
   githubUserId: text("github_user_id").notNull(),
   login: text("login").notNull(),
   accessTokenEncrypted: text("access_token_encrypted").notNull(),
   scopes: text("scopes").notNull().default(""),
   connectedAt: text("connected_at").notNull(),
-});
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.environment] }),
+]);
 
 export const paypalConnections = sqliteTable(
   "paypal_connections",
@@ -650,6 +662,9 @@ export const apiKeys = sqliteTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
     name: text("name").notNull(),
     keyPrefix: text("key_prefix").notNull(),
     keyHash: text("key_hash").notNull().unique(),
@@ -763,13 +778,21 @@ export const notifications = sqliteTable(
 
 export const customerAccounts = sqliteTable("customer_accounts", {
   id: text("id").primaryKey(),
-  email: text("email").notNull().unique(),
+  environment: text("environment", { enum: ["sandbox", "live"] })
+    .notNull()
+    .default("live"),
+  email: text("email").notNull(),
   name: text("name"),
   avatarImageUrl: text("avatar_image_url"),
   passwordHash: text("password_hash"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
-});
+}, (table) => [
+  uniqueIndex("customer_accounts_email_environment_unique").on(
+    table.email,
+    table.environment,
+  ),
+]);
 
 export const customerEmailPreferences = sqliteTable(
   "customer_email_preferences",
@@ -778,6 +801,9 @@ export const customerEmailPreferences = sqliteTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
     email: text("email").notNull(),
     marketingEnabled: integer("marketing_enabled", { mode: "boolean" })
       .notNull()
@@ -798,6 +824,7 @@ export const customerEmailPreferences = sqliteTable(
   (table) => [
     uniqueIndex("customer_email_preferences_store_email_unique").on(
       table.storeId,
+      table.environment,
       table.email,
     ),
     index("customer_email_preferences_email_idx").on(sql`lower(${table.email})`),
@@ -829,6 +856,9 @@ export const visitorEvents = sqliteTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
     visitorId: text("visitor_id").notNull(),
     path: text("path").notNull(),
     source: text("source").notNull(),
@@ -857,6 +887,9 @@ export const analyticsVisitorIdentities = sqliteTable(
     storeId: text("store_id")
       .notNull()
       .references(() => stores.id, { onDelete: "cascade" }),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
     visitorId: text("visitor_id").notNull(),
     email: text("email").notNull(),
     linkedAt: text("linked_at").notNull(),
@@ -864,6 +897,7 @@ export const analyticsVisitorIdentities = sqliteTable(
   (table) => [
     uniqueIndex("analytics_visitor_identities_store_visitor_idx").on(
       table.storeId,
+      table.environment,
       table.visitorId,
     ),
     index("analytics_visitor_identities_store_email_idx").on(

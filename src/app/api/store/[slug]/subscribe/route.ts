@@ -15,7 +15,7 @@ export async function POST(
   { params }: StoreSubscribeRouteContext
 ) {
   const { slug } = await params;
-  const seller = await findUserByStoreSlug(slug);
+  const seller = await findUserByStoreSlug(slug, await getRequestMode());
   if (!seller) return jsonError("Store not found", 404);
   const environment = await getRequestMode();
   const parsed = subscribeSchema.safeParse(await req.json());

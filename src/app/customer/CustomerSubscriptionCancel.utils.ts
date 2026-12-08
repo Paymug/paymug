@@ -1,8 +1,10 @@
+import { pagePath } from "@/lib/store-mode.utils";
+
 export async function cancelCustomerSubscription(
   subscriptionId: string,
 ): Promise<void> {
   const response = await fetch(
-    `/api/customer/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`,
+    pagePath(`/api/customer/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`),
     { method: "POST" },
   );
   if (response.ok) return;

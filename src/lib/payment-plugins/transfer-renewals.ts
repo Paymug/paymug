@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { featureRecords } from "@/db/schema";
 import { normalizeCheckoutCustomData } from "@/lib/checkout-custom-data";
@@ -17,6 +17,7 @@ import { getPlugin } from "./registry";
 import { getPluginSettings, missingPluginSettings } from "./settings";
 import { expectedAmount } from "./subscription";
 import { daysUntil } from "./transfer-subscription.utils";
+import { getOrderCharge } from "@/lib/currency.utils";
 
 const MAX_EMAILS_PER_RUN = 50;
 
@@ -24,7 +25,7 @@ function text(value: unknown) {
   return typeof value === "string" && value ? value : undefined;
 }
 
-/** Active transfer subscriptions ending within the longest reminder window. */
+/** Active and trial transfer subscriptions ending within the longest reminder window. */
 async function listEndingSubscriptions(now: Date) {
   const horizon = new Date(now.getTime() + 61 * 24 * 60 * 60 * 1000);
   const db = await getDb();
@@ -34,7 +35,7 @@ async function listEndingSubscriptions(now: Date) {
     .where(
       and(
         eq(featureRecords.feature, "subscriptions"),
-        eq(featureRecords.status, "active"),
+        inArray(featureRecords.status, ["active", "trialing"]),
         sql`json_extract(${featureRecords.data}, '$.transferRenewal') = 1`,
         sql`json_extract(${featureRecords.data}, '$.currentPeriodEnd') <= ${horizon.toISOString()}`,
       ),
@@ -106,7 +107,7 @@ async function remind(record: FeatureRecord, requestUrl: string, now: Date) {
   }
 
   const storeId = String(record.data.storeId || "");
-  const settings = await getPluginSettings(plugin, storeId);
+  const settings = await getPluginSettings(plugin, storeId, record.environment);
   const sent = Array.isArray(record.data.remindersSent)
     ? record.data.remindersSent.map(Number)
     : [];
@@ -120,20 +121,28 @@ async function remind(record: FeatureRecord, requestUrl: string, now: Date) {
 
   const order = await ensureRenewalOrder(record, plugin.id);
   if (!order || order.status !== "pending") return false;
+  // The rate for this plugin's currency was removed: nothing to pay with.
+  if (
+    !plugin.builtIn &&
+    plugin.currencies &&
+    !plugin.currencies.includes(getOrderCharge(order).currency)
+  ) {
+    return false;
+  }
   const payUrl = await getRuntimeAbsoluteUrl(
     `/checkout/success?orderId=${encodeURIComponent(order.id)}`,
     requestUrl,
   );
-  const delivered = await sendStoreEmail(record.userId, storeId, (store) =>
+  const delivered = await sendStoreEmail(record.userId, storeId, record.environment, (store) =>
     buildTransferRenewalEmail({
       to: order.customerEmail,
       storeName: store.name,
       storeLogo: store.logo,
       planName: record.title,
-      amount: order.amount,
-      currency: order.currency,
+      ...getOrderCharge(order),
       endsAt,
       lastDay: daysLeft === 0,
+      trial: record.status === "trialing",
       payUrl,
     }),
   );

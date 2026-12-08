@@ -21,15 +21,14 @@ export async function POST(request: Request) {
   );
   if (!parsed.success) return new Response(null, { status: 204 });
 
-  const store = await getStoreById(parsed.data.storeId);
-  if (!store || !store.abandonmentPopupEnabled) {
-    return new Response(null, { status: 204 });
-  }
-
   const product = parsed.data.productId
     ? await findProductById(parsed.data.productId)
     : undefined;
   const environment = product?.environment ?? "sandbox";
+  const store = await getStoreById(parsed.data.storeId, undefined, environment);
+  if (!store || !store.abandonmentPopupEnabled) {
+    return new Response(null, { status: 204 });
+  }
   const email = parsed.data.email?.trim().toLowerCase() || null;
   const answer = parsed.data.answer?.trim().slice(0, 500) || null;
   const marketingOptIn = Boolean(parsed.data.marketingOptIn && email);

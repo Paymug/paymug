@@ -5,6 +5,7 @@ import {
   updateCustomerStoreEmailPreferences,
 } from "@/lib/customer-email-preferences";
 import { jsonError } from "@/lib/utils";
+import { getRequestMode } from "@/lib/request-mode";
 
 const emailPreferencesSchema = z.object({
   storeId: z.string().min(1),
@@ -18,10 +19,18 @@ export async function PATCH(request: Request) {
   if (!customer) return jsonError("Unauthorized", 401);
   const parsed = emailPreferencesSchema.safeParse(await request.json());
   if (!parsed.success) return jsonError("Invalid email preferences");
-  const availableStores = await listCustomerStoreEmailPreferences(customer.email);
+  const mode = await getRequestMode();
+  const availableStores = await listCustomerStoreEmailPreferences(
+    customer.email,
+    mode,
+  );
   if (!availableStores.some((store) => store.storeId === parsed.data.storeId)) {
     return jsonError("Store not found", 404);
   }
-  await updateCustomerStoreEmailPreferences(customer.email, parsed.data);
+  await updateCustomerStoreEmailPreferences(
+    customer.email,
+    mode,
+    parsed.data,
+  );
   return Response.json({ ok: true });
 }

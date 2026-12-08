@@ -9,6 +9,7 @@ export async function sendAffiliateDecisionEmail(
 ) {
   if (!input.affiliate.subtitle) return false;
   return sendCloudflareEmail(buildAffiliateDecisionEmail(input), {
+    environment: input.store.environment,
     name: input.store.name,
     replyTo: input.store.emailReplyTo || input.store.emailFrom,
   });

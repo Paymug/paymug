@@ -10,8 +10,10 @@ import {
 } from "@paymug/plugin-sdk";
 import type {
   ApiPayBankList,
+  ApiPayDelivery,
   ApiPayPaymentRequest,
   ApiPayWebhook,
+  ApiPayWebhookRecord,
 } from "./types";
 
 /** Shown to the buyer, in this order. */
@@ -36,11 +38,11 @@ const keyName = (mode: PaymentMode, key: "ACCESS_KEY" | "SECRET_KEY") =>
 const secretName = (mode: PaymentMode) =>
   `APIPAY_${mode.toUpperCase()}_WEBHOOK_SECRET`;
 
-/** Without the secret no payment can be confirmed, so checkout needs it. */
+/** Bank details are enough to sell; the secret only confirms payments for us. */
 function envFor(mode: PaymentMode) {
   return {
-    required: [secretName(mode)],
-    webhook: [],
+    required: [],
+    webhook: [secretName(mode)],
     optional: [keyName(mode, "ACCESS_KEY"), keyName(mode, "SECRET_KEY")],
   };
 }
@@ -69,6 +71,55 @@ async function callApiPay<T>(
   return ((await response.json()) as { data: T }).data;
 }
 
+/** List answers may be a bare array or wrapped in an object. */
+function rows<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  const list = Object.values((data as object) || {}).find(Array.isArray);
+  return (list as T[]) || [];
+}
+
+async function findBank(context: PaymentProviderContext, accountNumber: string) {
+  const banks = await callApiPay<ApiPayBankList>(
+    context,
+    "/banks?status=ACTIVE&limit=50",
+  );
+  const wanted = accountNumber.replace(/\s/g, "");
+  const bank =
+    banks.message?.find(
+      (item) => item.accountNumber === wanted || item.vaNumber === wanted,
+    ) ??
+    // ApiPay's sandbox has only its own TEST account, never the seller's.
+    (context.mode === "sandbox"
+      ? banks.message?.find((item) => item.accountNumber?.startsWith("TEST"))
+      : undefined);
+  if (!bank) {
+    throw new Error("The account number is not an active ApiPay bank");
+  }
+  return bank;
+}
+
+/** What our webhook answered tells whether the signature passed. */
+function testResult(status: number) {
+  if (status === 401) {
+    return {
+      ok: false,
+      message:
+        "Wrong webhook key. Copy the signing secret from ApiPay again into APIPAY_SANDBOX_WEBHOOK_SECRET.",
+    };
+  }
+  // 400 comes after the signature check, so the key is right.
+  if ((status >= 200 && status < 300) || status === 400) {
+    return {
+      ok: true,
+      message: "Webhook key is correct. ApiPay's test arrived and passed.",
+    };
+  }
+  return {
+    ok: false,
+    message: `ApiPay reached the webhook address but got error ${status}.`,
+  };
+}
+
 function isSignedByApiPay(body: string, signature: string | null, secret: string) {
   const expected = createHmac("sha256", secret).update(body, "utf8").digest();
   const received = Buffer.from(signature || "", "hex");
@@ -80,14 +131,16 @@ function isSignedByApiPay(body: string, signature: string | null, secret: string
 export default definePaymentProvider({
   id: "apipay",
   name: "ApiPay",
+  checkoutName: "Bank transfer",
   env: { sandbox: envFor("sandbox"), live: envFor("live") },
   allowedHosts: ["app.apipay.vn"],
   currencies: ["VND"],
   settings: [...BANK_FIELDS, REMINDER_DAYS_FIELD],
   setupSteps: [
-    "In my.apipay.vn, connect the bank account entered above.",
+    "Optional: skip these steps and use Mark as paid in Orders after the money arrives.",
+    "For automatic confirmation, in my.apipay.vn, connect the bank account entered above.",
     "Under Webhooks, add the webhook URL and select the transaction.in event.",
-    "Copy the webhook secret into the environment variable above.",
+    "Copy the webhook's signing secret into the environment variable above.",
     "For a QR code at checkout, also create an API key under Integrations > Web App > API Keys and set the optional variables.",
   ],
 
@@ -108,17 +161,7 @@ export default definePaymentProvider({
         return undefined;
       }
       if (amount / 100 > MAX_QR_AMOUNT) return undefined;
-      const banks = await callApiPay<ApiPayBankList>(
-        context,
-        "/banks?status=ACTIVE&limit=50",
-      );
-      const wanted = settings.accountNumber.replace(/\s/g, "");
-      const bank = banks.message?.find(
-        (item) => item.accountNumber === wanted || item.vaNumber === wanted,
-      );
-      if (!bank) {
-        throw new Error("The account number is not an active ApiPay bank");
-      }
+      const bank = await findBank(context, settings.accountNumber);
       const request = await callApiPay<ApiPayPaymentRequest>(
         context,
         "/payment-requests",
@@ -134,6 +177,73 @@ export default definePaymentProvider({
     renewals: {
       reminderDays: (settings) => parseReminderDays(settings.reminderDays),
     },
+  },
+
+  async testWebhook(context, settings, { webhookUrl }) {
+    const missing = (["ACCESS_KEY", "SECRET_KEY"] as const)
+      .map((key) => keyName(context.mode, key))
+      .filter((name) => !context.env[name]);
+    if (missing.length) {
+      return { ok: false, message: `Set ${missing.join(" and ")} first.` };
+    }
+    if (!settings.accountNumber) {
+      return { ok: false, message: "Save the sandbox account number first." };
+    }
+    const webhook = rows<ApiPayWebhookRecord>(
+      await callApiPay(context, "/webhooks?limit=100"),
+    ).find((item) => item.webhookUrl === webhookUrl);
+    if (!webhook) {
+      return {
+        ok: false,
+        message: `ApiPay has no webhook for ${webhookUrl}. Add it in ApiPay first.`,
+      };
+    }
+    const history = async () =>
+      rows<ApiPayDelivery>(
+        await callApiPay(
+          context,
+          `/webhooks/${encodeURIComponent(webhook.id)}/history`,
+        ),
+      );
+    const seen = new Set((await history()).map((item) => item.id));
+
+    const bank = await findBank(context, settings.accountNumber);
+    const { publicId } = await callApiPay<ApiPayPaymentRequest>(
+      context,
+      "/payment-requests",
+      {
+        bankPublicId: bank.publicId,
+        amount: "10000",
+        content: `TEST${Date.now().toString(36).toUpperCase()}`,
+      },
+    );
+    // Only sandbox keys give test requests; never mark a real one as paid.
+    if (!publicId?.startsWith("test_pr_")) {
+      return {
+        ok: false,
+        message: "These are not ApiPay sandbox keys (they start with ak_test_).",
+      };
+    }
+    const paid = await context.fetch(
+      `https://app.apipay.vn/v1/payment-requests/${encodeURIComponent(publicId)}/pay`,
+      { method: "POST", signal: AbortSignal.timeout(5000) },
+    );
+    if (!paid.ok) {
+      throw new Error(`ApiPay could not run the test payment (${paid.status})`);
+    }
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const delivery = (await history()).find(
+        (item) => !seen.has(item.id) && item.responseCode,
+      );
+      if (delivery) return testResult(Number(delivery.responseCode));
+    }
+    return {
+      ok: false,
+      message:
+        "Test payment made, but nothing arrived yet. Check the webhook history in ApiPay.",
+    };
   },
 
   async parseWebhook(context, request) {

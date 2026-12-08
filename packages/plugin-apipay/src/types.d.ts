@@ -22,7 +22,18 @@ export interface ApiPayBankList {
   }>;
 }
 
+export interface ApiPayWebhookRecord {
+  id: string;
+  webhookUrl?: string;
+}
+
+export interface ApiPayDelivery {
+  id: string;
+  responseCode?: number | string | null;
+}
+
 export interface ApiPayPaymentRequest {
+  publicId?: string;
   qrUrl?: string;
   content?: string;
 }

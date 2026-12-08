@@ -15,7 +15,7 @@ export async function generatePublicStorePageMetadata({
     return { title: "Page not found", robots: { index: false } };
   }
   const { slug } = await params;
-  const store = await getPrimaryStore();
+  const store = await getPrimaryStore(await getRequestMode());
   if (!store) return { title: "Page not found", robots: { index: false } };
   const seller = await findUserById(store.userId);
   if (!seller) return { title: "Page not found", robots: { index: false } };

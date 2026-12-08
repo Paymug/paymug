@@ -36,6 +36,8 @@ export interface CheckoutClientProps {
     id: string;
     name: string;
     subscriptions: boolean;
+    /** Set when this method charges in another currency. */
+    conversion?: { currency: string; factor: number };
     transfer: boolean;
   }>;
   mode: "sandbox" | "live";

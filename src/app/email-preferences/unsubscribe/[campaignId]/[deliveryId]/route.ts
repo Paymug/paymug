@@ -10,6 +10,7 @@ import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById } from "@/lib/stores";
 import { escapeEmailHtml } from "@/lib/transactional-email.utils";
 import type { CampaignUnsubscribeRouteContext } from "./route.types";
+import { modePath } from "@/lib/store-mode.utils";
 
 async function unsubscribeFromCampaign(
   request: Request,
@@ -34,10 +35,15 @@ async function unsubscribeFromCampaign(
   const category = normalizeCustomerEmailPreferenceCategory(
     campaign.data.emailType,
   );
-  await disableCustomerEmailCategory(delivery.email, storeId, category);
-  const store = await getStoreById(storeId, campaign.userId);
+  await disableCustomerEmailCategory(
+    delivery.email,
+    storeId,
+    campaign.environment,
+    category,
+  );
+  const store = await getStoreById(storeId, campaign.userId, campaign.environment);
   const preferencesUrl = await getRuntimeAbsoluteUrl(
-    "/customer/account/email-preferences",
+    modePath(campaign.environment, "/customer/account/email-preferences"),
     request.url,
   );
   return new Response(

@@ -31,7 +31,7 @@ export default async function StorefrontPage({
   renderPrimaryStore = false,
 }: StorefrontPageProps) {
   const { slug } = await params;
-  const seller = await findUserByStoreSlug(slug);
+  const seller = await findUserByStoreSlug(slug, await getRequestMode());
   if (!seller) notFound();
   const viewer = await getSessionUser();
   const environment = await getRequestMode();
@@ -44,13 +44,13 @@ export default async function StorefrontPage({
     affiliatesUnlocked,
     categories,
   ] = await Promise.all([
-    getStoreById(seller.activeStoreId, seller.id),
-    getPrimaryStore(),
+    getStoreById(seller.activeStoreId, seller.id, await getRequestMode()),
+    getPrimaryStore(await getRequestMode()),
     listProductsByUser(seller.id, seller.activeStoreId, environment),
     listStorePages(seller.id, seller.activeStoreId, environment),
     hasProFeature("pages"),
     hasProFeature("affiliates"),
-    listProductCategories(seller.id, seller.activeStoreId),
+    listProductCategories(seller.id, seller.activeStoreId, environment),
   ]);
   const products = allProducts.filter(
     (product) =>
@@ -65,6 +65,9 @@ export default async function StorefrontPage({
   );
   const isTestMode = environment === "sandbox";
   if (!store) notFound();
+  const coverImageUrl =
+    store.coverImageUrl ||
+    (isTestMode ? undefined : seller.storeCoverImageUrl);
   if (!renderPrimaryStore && store.id === primaryStore?.id) redirect(modePath(environment, "/"));
   const storefrontBasePath = getStorefrontBasePath(store, primaryStore, environment);
   const categoryProductOrder = await getCategoryProductOrder(
@@ -95,7 +98,7 @@ export default async function StorefrontPage({
     <div className="flex min-h-screen flex-col">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && !isTestMode}
+        enabled={store.analyticsEnabled}
       />
       {isTestMode && <StoreTestModeRibbon />}
       <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-12">
@@ -112,7 +115,7 @@ export default async function StorefrontPage({
           {viewer?.id === seller.id && (
             <StorefrontNotifications
               userId={viewer.id}
-              environment={viewer.environment}
+              environment={environment}
               className="absolute right-0 top-1/2 -translate-y-1/2"
             />
           )}
@@ -121,13 +124,13 @@ export default async function StorefrontPage({
         <header
           className={clsx(
             "relative flex flex-col items-center text-center",
-            seller.storeCoverImageUrl ? "" : "my-12"
+            coverImageUrl ? "" : "my-12"
           )}
         >
-          {seller.storeCoverImageUrl && (
+          {coverImageUrl && (
             <img
-              src={seller.storeCoverImageUrl}
-              alt={`${seller.storeName} store cover`}
+              src={coverImageUrl}
+              alt={`${store.name} store cover`}
               className="aspect-4/1 w-full object-cover -mb-6 -mt-10 rounded-2xl"
             />
           )}
@@ -144,7 +147,7 @@ export default async function StorefrontPage({
             </div>
           )}
           <h1 className="mt-4 text-3xl font-bold tracking-tight">
-            {seller.storeName}
+            {store.name}
           </h1>
           <p className="mt-2 max-w-xl whitespace-pre-line text-muted">
             {store.description || `Digital products from ${seller.name}`}

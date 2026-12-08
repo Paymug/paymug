@@ -14,11 +14,14 @@ import {
   getCustomerStatusClass,
 } from "../customer-portal.utils";
 import type { CustomerAffiliatePortalProps } from "./CustomerAffiliatePortal.types";
+import { modePath } from "@/lib/store-mode.utils";
+import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
 export function CustomerAffiliatePayoutsPortal({
   customer,
   data,
 }: CustomerAffiliatePortalProps) {
+  const mode = useCustomerMode();
   const browserTimeZone = useBrowserTimeZone();
   const [selectedStoreId, setSelectedStoreId] = useState(data.programs[0]?.storeId || "");
   const program = data.programs.find((candidate) => candidate.storeId === selectedStoreId) || data.programs[0];
@@ -61,7 +64,7 @@ export function CustomerAffiliatePayoutsPortal({
           <div className="mt-7 rounded-2xl border border-[#e8e8ee] bg-[#fafafd] p-9 text-center">
             <HugeiconsIcon icon={DollarCircleIcon} size={30} className="mx-auto text-[#b08500]" />
             <h3 className="mt-4 text-xl font-semibold">Payout reports appear after approval</h3>
-            <Link href="/customer/affiliate" className="mt-4 inline-block text-sm font-semibold text-[#8a6800]">Open Affiliate Overview</Link>
+            <Link href={modePath(mode, "/customer/affiliate")} className="mt-4 inline-block text-sm font-semibold text-[#8a6800]">Open Affiliate Overview</Link>
           </div>
         ) : (
           <>

@@ -18,6 +18,7 @@ export async function PATCH(request: Request) {
     await reorderProductCategories(
       user.id,
       user.activeStoreId,
+      user.environment,
       parsed.data.categoryIds,
     );
     return Response.json({ reordered: true });

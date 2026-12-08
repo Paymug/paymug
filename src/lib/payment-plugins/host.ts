@@ -63,7 +63,7 @@ export async function getPluginStatus(
 ) {
   const [{ missing, missingWebhook }, settings] = await Promise.all([
     readPluginEnv(plugin, mode),
-    getPluginSettings(plugin, storeId),
+    getPluginSettings(plugin, storeId, mode),
   ]);
   const missingSettings = missingPluginSettings(plugin, settings);
   return {

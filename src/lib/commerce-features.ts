@@ -112,7 +112,9 @@ export async function findAffiliateByCode(
 ): Promise<FeatureRecord | undefined> {
   if (!code) return undefined;
   if (!(await hasProFeature("affiliates"))) return undefined;
-  const store = storeId ? await getStoreById(storeId, userId) : undefined;
+  const store = storeId
+    ? await getStoreById(storeId, userId, environment ?? "live")
+    : undefined;
   if (storeId && !store) return undefined;
   if (store && !store.affiliatesEnabled) return undefined;
   const affiliates = await listFeatureRecords(
@@ -232,7 +234,11 @@ export async function completeCommerceFeatures(
     (await hasProFeature("affiliates"))
   ) {
     const affiliate = await findFeatureRecord(order.affiliateId, order.userId);
-    const store = await getStoreById(order.storeId, order.userId);
+    const store = await getStoreById(
+      order.storeId,
+      order.userId,
+      order.environment,
+    );
     const referrals = await listFeatureRecords(
       order.userId,
       "affiliate-referrals",

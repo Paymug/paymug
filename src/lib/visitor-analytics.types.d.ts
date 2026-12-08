@@ -22,6 +22,7 @@ export type AnalyticsOrder = Pick<
 export interface VisitorEvent {
   id: string;
   storeId: string;
+  environment: "sandbox" | "live";
   visitorId: string;
   path: string;
   source: string;
@@ -34,6 +35,7 @@ export interface VisitorEvent {
 
 export interface RecordVisitorEventInput {
   storeId: string;
+  environment: "sandbox" | "live";
   visitorId: string;
   path: string;
   source: string;

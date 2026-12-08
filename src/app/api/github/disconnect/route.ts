@@ -12,9 +12,9 @@ export async function POST(request: Request) {
   if (!user) return jsonError("Unauthorized", 401);
 
   try {
-    await revokeAllGitHubAccess(user.id);
-    await clearGitHubProductDeliveries(user.id);
-    await deleteGitHubConnection(user.id);
+    await revokeAllGitHubAccess(user.id, user.environment);
+    await clearGitHubProductDeliveries(user.id, user.environment);
+    await deleteGitHubConnection(user.id, user.environment);
     return Response.redirect(
       await getRuntimeAbsoluteUrl(
         "/dashboard/settings/github?disconnected=1",

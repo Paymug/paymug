@@ -90,6 +90,7 @@ export async function getEmailCampaignRecipients(
     return filterRecipientsByEmailPreferences(
       await getCustomSubscriberRecipients(context),
       context.storeId,
+      context.environment,
       normalizeCustomerEmailPreferenceCategory(context.campaign.data.emailType),
     );
   }
@@ -101,6 +102,7 @@ export async function getEmailCampaignRecipients(
   return filterRecipientsByEmailPreferences(
     mapCustomerRecipients(rows, productId),
     context.storeId,
+    context.environment,
     normalizeCustomerEmailPreferenceCategory(context.campaign.data.emailType),
   );
 }
@@ -129,6 +131,7 @@ export async function getEmailCampaignRecipientPreview(
   const allowedRecipients = await filterRecipientsByEmailPreferences(
     [...allCustomers, ...customRecipients],
     context.storeId,
+    context.environment,
     normalizeCustomerEmailPreferenceCategory(context.campaign.data.emailType),
   );
   const allowedEmails = new Set(

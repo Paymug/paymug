@@ -130,7 +130,7 @@ export async function sendResubscribeEmails(params: {
     })}`;
     const url = await getRuntimeAbsoluteUrl(path, params.requestUrl);
     const renews = typeof data.renewsAt === "string" ? data.renewsAt.slice(0, 10) : null;
-    const ok = await sendStoreEmail(params.userId, params.storeId, (store) => {
+    const ok = await sendStoreEmail(params.userId, params.storeId, product.environment, (store) => {
       const layout = renderEmailLayout({
         storeName: store.name,
         storeLogo: store.logo,

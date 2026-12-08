@@ -7,6 +7,7 @@ import { appMeta } from "@/db/schema";
 import type { Order } from "@/lib/types";
 import { getPluginConnection } from "./host";
 import { getTransferReference } from "./transfer";
+import { getOrderCharge } from "@/lib/currency.utils";
 
 const RETRY_AFTER_MS = 5 * 60 * 1000;
 
@@ -48,8 +49,7 @@ export async function getTransferQrCode(
     const connection = await getPluginConnection(plugin.id, order.environment);
     if (!connection) return undefined;
     url = await plugin.transfer.qrCode(connection.context, settings, {
-      amount: order.amount,
-      currency: order.currency.toUpperCase(),
+      ...getOrderCharge(order),
       reference: getTransferReference(order.id),
     });
     if (url && !isAllowedImage(plugin, url)) url = undefined;

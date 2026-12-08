@@ -21,7 +21,8 @@ export async function PATCH(request: Request) {
     analyticsCommerceMetric: serializeAnalyticsCommerceMetrics(
       parsed.data.commerceMetrics,
     ),
-  });
+  },
+    user.environment,);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ store });
 }

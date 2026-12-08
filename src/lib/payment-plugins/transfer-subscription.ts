@@ -12,12 +12,66 @@ import {
   notifySubscriptionUpdated,
 } from "@/lib/notification-events";
 import { sendStoreOrderPaymentEmail } from "@/lib/store-notification-emails";
-import { recordSubscriptionPaymentOrder } from "@/lib/subscription-orders";
-import { sendPurchaseConfirmationEmail } from "@/lib/transactional-emails";
+import {
+  activateSubscriptionTrialOrder,
+  recordSubscriptionPaymentOrder,
+} from "@/lib/subscription-orders";
+import {
+  getSubscriptionTrialEndDate,
+  parseSubscriptionTrialDays,
+} from "@/lib/subscription-trial.utils";
+import {
+  sendPurchaseConfirmationEmail,
+  sendSubscriptionStatusEmail,
+} from "@/lib/transactional-emails";
+import type { FeatureRecord } from "@/lib/feature-records.types";
 import type { Order, ProductIntervalUnit } from "@/lib/types";
 import { getPlugin } from "./registry";
 import { getPluginSettings } from "./settings";
 import { daysUntil } from "./transfer-subscription.utils";
+
+/**
+ * Gives access for the trial days without payment. The trial's end is the first
+ * period end, so the renewal reminders collect the first payment.
+ */
+export async function startTransferTrial(
+  record: FeatureRecord,
+  requestUrl: string,
+) {
+  const now = new Date().toISOString();
+  const trialEndsAt = getSubscriptionTrialEndDate(
+    now,
+    parseSubscriptionTrialDays(record.data.trialDays),
+  );
+  const order = await activateSubscriptionTrialOrder({
+    subscription: record,
+    activatedAt: now,
+  });
+  if (!order) throw new Error("Could not start the free trial");
+  const updated = await updateFeatureRecord(record.id, record.userId, {
+    status: "trialing",
+    data: {
+      ...record.data,
+      pendingOrderId: null,
+      trialStartedAt: now,
+      trialEndsAt: trialEndsAt || null,
+      currentPeriodEnd: trialEndsAt || null,
+      nextBillingAt: trialEndsAt || null,
+      benefitsProvisionedAt: now,
+    },
+  });
+  if (!updated) return;
+  await notifySubscriptionUpdated(
+    updated.userId,
+    updated,
+    `subscription-status:${updated.id}:trialing:${updated.updatedAt}`,
+  );
+  await sendSubscriptionStatusEmail({
+    subscription: updated,
+    status: "trialing",
+    requestUrl,
+  });
+}
 
 /**
  * Records one paid period of a transfer subscription. Returns false when the
@@ -60,7 +114,8 @@ export async function completeTransferSubscriptionOrder(
     currency: paid.currency,
     isRenewal: received > 0,
     paymentNumber: received + 1,
-    provisionBenefits: received === 0,
+    // A trial already gave access; granting again would issue a second key.
+    provisionBenefits: received === 0 && !record.data.benefitsProvisionedAt,
   });
   if (!recorded) throw new Error("Could not record subscription payment");
 
@@ -74,6 +129,7 @@ export async function completeTransferSubscriptionOrder(
   const settings = await getPluginSettings(
     plugin,
     String(record.data.storeId || ""),
+    record.environment,
   );
   const daysLeft = daysUntil(periodEnd);
   // A cancelled subscription still gets the period just paid, with no reminders.

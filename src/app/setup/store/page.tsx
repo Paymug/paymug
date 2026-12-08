@@ -17,7 +17,7 @@ export default async function StoreSetupPage() {
   const user = await getSessionUser();
   if (!user) redirect("/setup/account");
 
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
+  const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (store) redirect("/dashboard");
 
   return (

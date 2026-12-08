@@ -33,7 +33,7 @@ import {
   parseProductFiles,
   serializeProductFiles,
 } from "./product-files.utils";
-import { getStoreCredentialSource } from "./stores";
+import { getStoreBySlug, getStoreCredentialSource } from "./stores";
 import { incrementProductPurchaseCount } from "./product-purchases";
 import {
   productForOrder,
@@ -325,6 +325,8 @@ function rowToOrder(row: typeof ordersTable.$inferSelect): Order {
     githubRepoName: row.githubRepoName ?? undefined,
     amount: row.amount,
     currency: row.currency,
+    chargeAmount: row.chargeAmount ?? undefined,
+    chargeCurrency: row.chargeCurrency ?? undefined,
     status: row.status,
     customerEmail: row.customerEmail,
     customerName: row.customerName ?? undefined,
@@ -467,12 +469,13 @@ export async function listUsers(): Promise<User[]> {
   return rows.map(rowToUser);
 }
 
-export async function findUserByStoreSlug(slug: string): Promise<User | undefined> {
-  const db = await getDb();
-  const store = await db.query.stores.findFirst({
-    where: eq(storesTable.slug, slug),
-  });
+export async function findUserByStoreSlug(
+  slug: string,
+  mode: "sandbox" | "live",
+): Promise<User | undefined> {
+  const store = await getStoreBySlug(slug, mode, { includeInactive: true });
   if (!store) return undefined;
+  const db = await getDb();
   const row = await db.query.users.findFirst({
     where: eq(usersTable.id, store.userId),
   });
@@ -482,7 +485,7 @@ export async function findUserByStoreSlug(slug: string): Promise<User | undefine
         activeStoreId: store.id,
         storeName: store.name,
         storeSlug: store.slug,
-        storeCoverImageUrl: store.coverImageUrl ?? undefined,
+        storeCoverImageUrl: store.coverImageUrl,
       }
     : undefined;
 }
@@ -607,6 +610,7 @@ export async function findProductBySlug(
 
 export async function findProductByPublicIdentifier(
   identifier: string,
+  preferredMode: Product["environment"],
 ): Promise<Product | undefined> {
   const db = await getDb();
   const rows = await db.query.products.findMany({
@@ -614,9 +618,13 @@ export async function findProductByPublicIdentifier(
       eq(productsTable.id, identifier),
       eq(productsTable.slug, identifier),
     ),
-    limit: 2,
+    // One match per mode and store is enough to pick from.
+    limit: 20,
   });
-  const row = rows.find((candidate) => candidate.id === identifier) || rows[0];
+  const row =
+    rows.find((candidate) => candidate.id === identifier) ||
+    rows.find((candidate) => candidate.environment === preferredMode) ||
+    rows[0];
   if (!row) return undefined;
   const categoryIds = await getProductCategoryIds([row.id]);
   const variants = await getProductVariants([row.id]);
@@ -866,7 +874,8 @@ export async function deleteProduct(id: string, userId: string): Promise<boolean
 }
 
 export async function clearGitHubProductDeliveries(
-  userId: string
+  userId: string,
+  environment: "sandbox" | "live",
 ): Promise<void> {
   const db = await getDb();
   await db
@@ -876,7 +885,12 @@ export async function clearGitHubProductDeliveries(
       githubRepoName: null,
       updatedAt: new Date().toISOString(),
     })
-    .where(eq(productsTable.userId, userId));
+    .where(
+      and(
+        eq(productsTable.userId, userId),
+        eq(productsTable.environment, environment),
+      ),
+    );
 }
 
 // ── Orders ─────────────────────────────────────────────────────────────────
@@ -1059,6 +1073,8 @@ export async function createOrder(order: Order): Promise<Order> {
     githubRepoName: order.githubRepoName ?? null,
     amount: order.amount,
     currency: order.currency,
+    chargeAmount: order.chargeAmount ?? null,
+    chargeCurrency: order.chargeCurrency ?? null,
     status: order.status,
     customerEmail: order.customerEmail,
     customerName: order.customerName ?? null,
@@ -1178,6 +1194,7 @@ export async function updateOrder(
 
 export async function getGitHubConnection(
   userId: string,
+  environment: "sandbox" | "live",
   storeId?: string
 ): Promise<GitHubConnection | undefined> {
   if (
@@ -1188,7 +1205,10 @@ export async function getGitHubConnection(
   }
   const db = await getDb();
   const row = await db.query.githubConnections.findFirst({
-    where: eq(githubConnectionsTable.userId, userId),
+    where: and(
+      eq(githubConnectionsTable.userId, userId),
+      eq(githubConnectionsTable.environment, environment),
+    ),
   });
   return row || undefined;
 }
@@ -1201,7 +1221,10 @@ export async function upsertGitHubConnection(
     .insert(githubConnectionsTable)
     .values(connection)
     .onConflictDoUpdate({
-      target: githubConnectionsTable.userId,
+      target: [
+        githubConnectionsTable.userId,
+        githubConnectionsTable.environment,
+      ],
       set: {
         githubUserId: connection.githubUserId,
         login: connection.login,
@@ -1213,11 +1236,19 @@ export async function upsertGitHubConnection(
   return connection;
 }
 
-export async function deleteGitHubConnection(userId: string): Promise<void> {
+export async function deleteGitHubConnection(
+  userId: string,
+  environment: "sandbox" | "live",
+): Promise<void> {
   const db = await getDb();
   await db
     .delete(githubConnectionsTable)
-    .where(eq(githubConnectionsTable.userId, userId));
+    .where(
+      and(
+        eq(githubConnectionsTable.userId, userId),
+        eq(githubConnectionsTable.environment, environment),
+      ),
+    );
 }
 
 export async function findOrderByPaypalCaptureId(

@@ -15,9 +15,11 @@ import type {
   CustomerAffiliateProgram,
 } from "./customer-affiliate-portal.types";
 import { hasProFeature } from "./app-license";
+import { modePath } from "./store-mode.utils";
 
 export async function getCustomerAffiliatePortalData(
   email: string,
+  environment: "sandbox" | "live",
 ): Promise<CustomerAffiliatePortalData> {
   if (!(await hasProFeature("affiliates"))) return { programs: [] };
   const db = await getDb();
@@ -25,11 +27,11 @@ export async function getCustomerAffiliatePortalData(
   const [orderRows, subscriptionRows] = await Promise.all([
     db.query.orders.findMany({
       columns: { userId: true, storeId: true },
-      where: sql`lower(${orders.customerEmail}) = ${normalizedEmail} AND ${orders.environment} = 'live' AND ${orders.status} IN ('paid', 'refunded')`,
+      where: sql`lower(${orders.customerEmail}) = ${normalizedEmail} AND ${orders.environment} = ${environment} AND ${orders.status} IN ('paid', 'refunded')`,
     }),
     db.query.featureRecords.findMany({
       columns: { userId: true, data: true },
-      where: sql`lower(${featureRecords.subtitle}) = ${normalizedEmail} AND ${featureRecords.environment} = 'live' AND ${featureRecords.feature} = 'subscriptions'`,
+      where: sql`lower(${featureRecords.subtitle}) = ${normalizedEmail} AND ${featureRecords.environment} = ${environment} AND ${featureRecords.feature} = 'subscriptions'`,
     }),
   ]);
   const storeOwners = new Map<string, string>();
@@ -49,15 +51,15 @@ export async function getCustomerAffiliatePortalData(
 
   const programs = await Promise.all(
     [...storeOwners].map(async ([storeId, userId]) => {
-      const store = await getStoreById(storeId, userId);
+      const store = await getStoreById(storeId, userId, environment);
       if (!store?.affiliatesEnabled) return undefined;
       const [products, affiliates, clicks, referrals, payouts] =
         await Promise.all([
-          listProductsByUser(userId, store.id, "live"),
-          listFeatureRecords(userId, "affiliates", "live"),
-          listFeatureRecords(userId, "affiliate-clicks", "live"),
-          listFeatureRecords(userId, "affiliate-referrals", "live"),
-          listFeatureRecords(userId, "affiliate-payouts", "live"),
+          listProductsByUser(userId, store.id, environment),
+          listFeatureRecords(userId, "affiliates", environment),
+          listFeatureRecords(userId, "affiliate-clicks", environment),
+          listFeatureRecords(userId, "affiliate-referrals", environment),
+          listFeatureRecords(userId, "affiliate-payouts", environment),
         ]);
       const affiliate = affiliates.find(
         (record) =>
@@ -101,9 +103,12 @@ export async function getCustomerAffiliatePortalData(
         name: affiliate.title,
         status: affiliate.status,
         code: String(affiliate.data.code || ""),
-        trackingPath: String(
-          affiliate.data.trackingPath ||
-            `/r/${store.slug}/${String(affiliate.data.code || "")}`,
+        trackingPath: modePath(
+          environment,
+          String(
+            affiliate.data.trackingPath ||
+              `/r/${store.slug}/${String(affiliate.data.code || "")}`,
+          ),
         ),
         rejectionMessage:
           String(affiliate.data.rejectionMessage || "") || undefined,

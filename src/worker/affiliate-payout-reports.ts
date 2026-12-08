@@ -43,7 +43,7 @@ export async function generateBiweeklyAffiliatePayoutReports(
     await Promise.all([
       database
         .prepare(
-          "SELECT id, user_id, title, subtitle, status, data FROM feature_records WHERE feature = 'affiliates'",
+          "SELECT id, user_id, environment, title, subtitle, status, data FROM feature_records WHERE feature = 'affiliates'",
         )
         .all<WorkerFeatureRecordRow>(),
       database
@@ -58,7 +58,8 @@ export async function generateBiweeklyAffiliatePayoutReports(
         .all<WorkerFeatureRecordRow>(),
       database
         .prepare(
-          "SELECT id, user_id FROM stores WHERE affiliates_enabled = 1",
+          // Each mode has its own on/off switch.
+          "SELECT id, user_id, 'live' AS environment FROM stores WHERE affiliates_enabled = 1 UNION ALL SELECT s.id, s.user_id, 'sandbox' AS environment FROM stores s LEFT JOIN app_meta m ON m.key = 'sandbox:store:' || s.id WHERE CASE WHEN m.key IS NULL THEN s.affiliates_enabled ELSE json_extract(m.value, '$.affiliatesEnabled') END = 1",
         )
         .all<WorkerEnabledStoreRow>(),
     ]);
@@ -66,9 +67,11 @@ export async function generateBiweeklyAffiliatePayoutReports(
   const referrals = referralResult.results || [];
   const payouts = payoutResult.results || [];
   const enabledStores = storeResult.results || [];
-  const enabledStoreIds = new Set(enabledStores.map((store) => store.id));
+  const enabledStoreIds = new Set(
+    enabledStores.map((store) => `${store.environment}:${store.id}`),
+  );
   const usersWithEnabledStores = new Set(
-    enabledStores.map((store) => store.user_id),
+    enabledStores.map((store) => `${store.environment}:${store.user_id}`),
   );
   const period = getBiweeklyPeriod(now);
   const generatedAt = now.toISOString();
@@ -79,8 +82,12 @@ export async function generateBiweeklyAffiliatePayoutReports(
     const affiliateData = parseFeatureData(affiliate.data);
     const affiliateStoreId = String(affiliateData.storeId || "");
     if (
-      (affiliateStoreId && !enabledStoreIds.has(affiliateStoreId)) ||
-      (!affiliateStoreId && !usersWithEnabledStores.has(affiliate.user_id))
+      (affiliateStoreId &&
+        !enabledStoreIds.has(`${affiliate.environment}:${affiliateStoreId}`)) ||
+      (!affiliateStoreId &&
+        !usersWithEnabledStores.has(
+          `${affiliate.environment}:${affiliate.user_id}`,
+        ))
     ) {
       continue;
     }
@@ -105,7 +112,10 @@ export async function generateBiweeklyAffiliatePayoutReports(
       );
       return (
         referralData.affiliateId === affiliate.id &&
-        (!referralStoreId || enabledStoreIds.has(referralStoreId)) &&
+        (!referralStoreId ||
+          enabledStoreIds.has(
+            `${affiliate.environment}:${referralStoreId}`,
+          )) &&
         !referralData.payoutReportId
       );
     });
@@ -132,11 +142,12 @@ export async function generateBiweeklyAffiliatePayoutReports(
     const statements = [
       database
         .prepare(
-          "INSERT OR IGNORE INTO feature_records (id, user_id, feature, title, subtitle, status, data, created_at, updated_at) VALUES (?, ?, 'affiliate-payouts', ?, ?, 'unpaid', ?, ?, ?)",
+          "INSERT OR IGNORE INTO feature_records (id, user_id, environment, feature, title, subtitle, status, data, created_at, updated_at) VALUES (?, ?, ?, 'affiliate-payouts', ?, ?, 'unpaid', ?, ?, ?)",
         )
         .bind(
           payoutId,
           affiliate.user_id,
+          affiliate.environment,
           affiliate.title,
           `Biweekly report ${period.key}`,
           JSON.stringify(payoutData),

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CheckoutCustomData } from "@/lib/checkout-custom-data.types";
 
 export interface PluginCheckoutButtonProps {
@@ -11,7 +12,8 @@ export interface PluginCheckoutButtonProps {
   affiliateCode?: string;
   marketingOptIn?: boolean;
   disabled?: boolean;
-  /** Other payment buttons are shown too, so name the method. */
-  several?: boolean;
   subscription?: boolean;
+  /** Replaces the default wording. */
+  label?: ReactNode;
+  variant?: "primary" | "outline";
 }

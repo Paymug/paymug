@@ -70,20 +70,22 @@ export async function GET(request: Request) {
     const viewer = await getGitHubViewer(token.accessToken);
     const existingConnection = await getGitHubConnection(
       user.id,
+      user.environment,
       user.activeStoreId
     );
     if (
       existingConnection &&
       existingConnection.githubUserId !== String(viewer.id)
     ) {
-      await revokeAllGitHubAccess(user.id);
-      await clearGitHubProductDeliveries(user.id);
+      await revokeAllGitHubAccess(user.id, user.environment);
+      await clearGitHubProductDeliveries(user.id, user.environment);
     }
     stage = "encryption";
     const accessTokenEncrypted = await encryptSecret(token.accessToken);
     stage = "storage";
     await upsertGitHubConnection({
       userId: user.id,
+      environment: user.environment,
       githubUserId: String(viewer.id),
       login: viewer.login,
       accessTokenEncrypted,

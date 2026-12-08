@@ -84,7 +84,7 @@ async function resolvePageSlug(
   if (pages.some((page) => page.id !== currentPageId && page.slug === slug)) {
     throw new Error("This page URL is already in use");
   }
-  if (await findProductCategoryBySlug(storeId, slug)) {
+  if (await findProductCategoryBySlug(storeId, slug, environment)) {
     throw new Error("This URL is already used by a product category");
   }
   return slug;

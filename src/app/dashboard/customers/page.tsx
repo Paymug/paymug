@@ -27,7 +27,7 @@ export default async function CustomersPage({
 }) {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
   const cookieJar = await cookies();
@@ -52,7 +52,7 @@ export default async function CustomersPage({
     listFeatureRecords(user.id, "subscriptions", user.environment),
     listFeatureRecords(user.id, "licenses", user.environment),
     listFeatureRecords(user.id, "subscribers", user.environment),
-    listStoreCustomerEmailPreferences(store.id),
+    listStoreCustomerEmailPreferences(store.id, user.environment),
     listAbandonmentResponses({
       userId: user.id,
       storeId: store.id,
@@ -72,14 +72,20 @@ export default async function CustomersPage({
         : license.subtitle;
     if (email) customerEmails.add(email);
   }
-  const accounts = await listCustomerAccountsByEmails([...customerEmails]);
+  const accounts = await listCustomerAccountsByEmails([...customerEmails], user.environment);
 
-  const identities = await listVisitorIdentities(store.id);
-  const originVisitsByEmail = user.environment === "live"
-    ? await listOriginVisitsByEmail(store.id, identities)
-    : new Map();
+  const identities = await listVisitorIdentities(store.id, user.environment);
+  const originVisitsByEmail = await listOriginVisitsByEmail(
+    store.id,
+    user.environment,
+    identities,
+  );
   const visitorIds = [...new Set(identities.map((identity) => identity.visitorId))];
-  const visitMinutes = await listVisitorVisitMinutes(store.id, visitorIds);
+  const visitMinutes = await listVisitorVisitMinutes(
+    store.id,
+    user.environment,
+    visitorIds,
+  );
   const emailByVisitorId = new Map(
     identities.map((identity) => [identity.visitorId, identity.email]),
   );

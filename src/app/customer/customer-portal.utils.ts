@@ -1,5 +1,6 @@
 import { formatInTimeZone } from "@/lib/timezone";
 import type { CustomerPortalPurchase } from "@/lib/customer-portal.types";
+import { stripSandboxPrefix } from "@/lib/store-mode.utils";
 
 export function getCustomerStatusClass(status: string): string {
   const normalized = status.toLowerCase();
@@ -46,5 +47,5 @@ export function isCustomerPortalNavItemActive(
   pathname: string,
   href: string,
 ): boolean {
-  return pathname === href;
+  return stripSandboxPrefix(pathname) === href;
 }

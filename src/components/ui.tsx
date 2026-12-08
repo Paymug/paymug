@@ -30,6 +30,15 @@ export function Button({
   );
 }
 
+/** Screen readers already announce `required`, so the star is visual only. */
+export function RequiredMark() {
+  return (
+    <span aria-hidden className="ml-0.5 text-danger">
+      *
+    </span>
+  );
+}
+
 export function Input({
   label,
   error,
@@ -43,6 +52,7 @@ export function Input({
       {label && (
         <label className={labelClass} htmlFor={inputId}>
           {label}
+          {props.required && <RequiredMark />}
         </label>
       )}
       <input id={inputId} className={inputClass} {...props} />
@@ -64,6 +74,7 @@ export function Textarea({
       {label && (
         <label className={labelClass} htmlFor={inputId}>
           {label}
+          {props.required && <RequiredMark />}
         </label>
       )}
       <textarea

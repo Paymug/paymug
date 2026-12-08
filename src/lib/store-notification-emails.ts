@@ -14,14 +14,16 @@ import type {
   StoreOrderPaymentEmailInput,
   StoreSubscriptionPaymentEmailInput,
 } from "./store-notification-emails.types";
+import type { PayPalMode } from "./types";
 
 async function getStoreNotificationEmailContext(
   userId: string,
-  storeId?: string,
+  storeId: string | undefined,
+  mode: PayPalMode,
 ): Promise<StoreNotificationEmailContext | undefined> {
   const [user, store] = await Promise.all([
     findUserById(userId),
-    storeId ? getStoreById(storeId, userId) : undefined,
+    storeId ? getStoreById(storeId, userId, mode) : undefined,
   ]);
   if (!user) return undefined;
   return {
@@ -47,6 +49,7 @@ export async function sendStoreOrderPaymentEmail(
     const context = await getStoreNotificationEmailContext(
       input.order.userId,
       input.order.storeId,
+      input.order.environment,
     );
     if (!context) return false;
     return sendCloudflareEmail(
@@ -72,6 +75,7 @@ export async function sendStoreSubscriptionPaymentEmail(
     const context = await getStoreNotificationEmailContext(
       input.subscription.userId,
       String(input.subscription.data.storeId || "") || undefined,
+      input.subscription.environment,
     );
     if (!context) return false;
     return sendCloudflareEmail(
@@ -97,6 +101,7 @@ export async function sendStoreAffiliateRegisteredEmail(
     const context = await getStoreNotificationEmailContext(
       input.userId,
       input.storeId,
+      input.affiliate.environment,
     );
     if (!context) return false;
     return sendCloudflareEmail(

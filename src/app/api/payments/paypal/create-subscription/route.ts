@@ -24,7 +24,7 @@ import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { provisionPayPalSubscription } from "@/lib/paypal-subscriptions";
 import { createPendingSubscriptionOrder } from "@/lib/subscription-orders";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import { jsonError, uid } from "@/lib/utils";
 import { checkoutCustomDataSchema } from "@/lib/checkout-custom-data";
 import { resolveProductConfiguration } from "@/lib/product-configurations";
@@ -87,7 +87,7 @@ export async function POST(req: Request) {
     );
     const checkoutPrice = configuration.price;
 
-    const store = await getStoreById(product.storeId, product.userId);
+    const store = await getStoreById(product.storeId, product.userId, product.environment);
     if (!store || !(await isCheckoutMethodAllowed(product, store, "paypal", req.headers))) {
       return jsonError("PayPal is not available for this purchase", 409);
     }
@@ -128,7 +128,7 @@ export async function POST(req: Request) {
     }
 
     const cookieJar = await cookies();
-    const affiliateCookie = cookieJar.get("paymug_affiliate")?.value.split(":");
+    const affiliateCookie = cookieJar.get(affiliateCookieName(product.environment))?.value.split(":");
     const cookieAffiliateCode =
       affiliateCookieMatchesStore(
         affiliateCookie?.[0],

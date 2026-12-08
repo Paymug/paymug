@@ -9,6 +9,7 @@ import {
   getAnalyticsSource,
 } from "./analytics-track.utils";
 import type { CloudflareAnalyticsRequest } from "./analytics-track.types";
+import { getRequestMode } from "@/lib/request-mode";
 
 const analyticsTrackSchema = z.object({
   storeId: z.string().min(1).max(100),
@@ -23,7 +24,8 @@ export async function POST(request: Request) {
     await request.json().catch(() => null),
   );
   if (!parsed.success) return jsonError("Invalid analytics event");
-  const store = await getStoreById(parsed.data.storeId);
+  const mode = await getRequestMode();
+  const store = await getStoreById(parsed.data.storeId, undefined, mode);
   if (!store || !store.analyticsEnabled) {
     return new Response(null, { status: 204 });
   }
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
   const location = await getAnalyticsLocation(request as CloudflareAnalyticsRequest);
   await recordVisitorEvent({
     storeId: store.id,
+    environment: mode,
     visitorId: parsed.data.visitorId,
     path: parsed.data.path,
     source: getAnalyticsSource(parsed.data.referrer, parsed.data.pageOrigin || request.url),

@@ -21,7 +21,7 @@ export default async function ProductsPage({
 }) {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
   const cookieJar = await cookies();
@@ -38,7 +38,12 @@ export default async function ProductsPage({
   const [products, rawOrders, rawEvents] = await Promise.all([
     listProductsByUser(user.id, store.id, user.environment),
     listOrderMetricsByUser(user.id, store.id, user.environment),
-    listVisitorEvents(store.id, queryRange.startDate, queryRange.endDate),
+    listVisitorEvents(
+      store.id,
+      user.environment,
+      queryRange.startDate,
+      queryRange.endDate,
+    ),
   ]);
   // Count orders and visits by the user's local day.
   const orders = shiftToWallClock(rawOrders, user.timezone);

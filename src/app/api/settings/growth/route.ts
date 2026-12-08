@@ -40,7 +40,7 @@ export async function PATCH(request: Request) {
   if (storeId !== user.activeStoreId) {
     return jsonError("Store not found", 404);
   }
-  const currentStore = await getStoreById(storeId, user.id);
+  const currentStore = await getStoreById(storeId, user.id, user.environment);
   if (
     settings.affiliatesEnabled &&
     !currentStore?.affiliatesEnabled
@@ -55,7 +55,7 @@ export async function PATCH(request: Request) {
     const denied = await requireProFeature("email_campaigns");
     if (denied) return denied;
   }
-  const store = await updateStore(storeId, user.id, settings);
+  const store = await updateStore(storeId, user.id, settings, user.environment);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ store });
 }

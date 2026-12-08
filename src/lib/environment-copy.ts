@@ -6,11 +6,48 @@ import {
   createFeatureRecord,
   findFeatureRecord,
 } from "./feature-records";
+import {
+  createProductCategory,
+  listProductCategories,
+} from "./product-categories";
 import { uid } from "./utils";
 import type {
   CopyEnvironmentRecordsInput,
   CopyEnvironmentRecordsResult,
 } from "./environment-copy.types";
+import { copyProductCurrencyPrices } from "./currencies";
+
+/** The target mode's categories with the same URLs, created when missing. */
+async function matchCategoryIds(
+  input: CopyEnvironmentRecordsInput,
+  sourceIds: string[],
+): Promise<string[]> {
+  const [from, to] = await Promise.all([
+    listProductCategories(
+      input.userId,
+      input.storeId,
+      input.sourceEnvironment,
+    ),
+    listProductCategories(
+      input.userId,
+      input.storeId,
+      input.targetEnvironment,
+    ),
+  ]);
+  const targetIds: string[] = [];
+  for (const category of from.filter(({ id }) => sourceIds.includes(id))) {
+    const match =
+      to.find(({ slug }) => slug === category.slug) ??
+      (await createProductCategory(
+        input.userId,
+        input.storeId,
+        input.targetEnvironment,
+        category,
+      ));
+    targetIds.push(match.id);
+  }
+  return targetIds;
+}
 
 async function copyProductRecord(
   input: CopyEnvironmentRecordsInput,
@@ -28,8 +65,11 @@ async function copyProductRecord(
 
   const copiedId = uid();
   const now = new Date().toISOString();
+  const categoryIds = await matchCategoryIds(input, source.categoryIds);
   await createProduct({
     ...source,
+    categoryIds,
+    categoryId: categoryIds[0],
     id: copiedId,
     environment: input.targetEnvironment,
     slug: "",
@@ -38,6 +78,7 @@ async function copyProductRecord(
     updatedAt: now,
   });
   await copyProductPaymentMethods(source.id, copiedId);
+  await copyProductCurrencyPrices(source.id, copiedId);
   return true;
 }
 

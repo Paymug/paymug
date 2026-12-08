@@ -1,4 +1,10 @@
-const visitorStorageKeyPrefix = "paymug_analytics_visitor_id";
+import {
+  isSandboxPath,
+  pagePath,
+  stripSandboxPrefix,
+} from "@/lib/store-mode.utils";
+
+const liveStorageKeyPrefix = "paymug_analytics_visitor_id";
 const recentlyTrackedPages = new Set<string>();
 
 export interface AnalyticsVisitorIdentity {
@@ -6,9 +12,17 @@ export interface AnalyticsVisitorIdentity {
   visitorId: string;
 }
 
+// Sandbox visits keep their own visitor ids.
+function getStorageKeyPrefix(): string {
+  return isSandboxPath(window.location.pathname)
+    ? `${liveStorageKeyPrefix}_sandbox`
+    : liveStorageKeyPrefix;
+}
+
 export function getStoredVisitorIdentities(): AnalyticsVisitorIdentity[] {
   const identities: AnalyticsVisitorIdentity[] = [];
   try {
+    const visitorStorageKeyPrefix = getStorageKeyPrefix();
     for (let index = 0; index < window.localStorage.length; index += 1) {
       const key = window.localStorage.key(index);
       if (!key || !key.startsWith(`${visitorStorageKeyPrefix}:`)) continue;
@@ -28,7 +42,7 @@ export function identifyAnalyticsVisitor(input: {
   visitorId?: string;
   identities?: AnalyticsVisitorIdentity[];
 }): Promise<void> {
-  return fetch("/api/analytics/identify", {
+  return fetch(pagePath("/api/analytics/identify"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -40,7 +54,7 @@ export function identifyAnalyticsVisitor(input: {
 
 export function getAnalyticsVisitorId(storeId: string): string {
   const visitorId = crypto.randomUUID();
-  const visitorStorageKey = `${visitorStorageKeyPrefix}:${storeId}`;
+  const visitorStorageKey = `${getStorageKeyPrefix()}:${storeId}`;
   try {
     const stored = window.localStorage.getItem(visitorStorageKey);
     if (stored) return stored;
@@ -68,19 +82,19 @@ export function sendVisitorAnalyticsEvent(storeId: string): void {
   const body = JSON.stringify({
     storeId,
     visitorId: getAnalyticsVisitorId(storeId),
-    path,
+    path: stripSandboxPrefix(path),
     referrer: document.referrer,
     pageOrigin: window.location.origin,
   });
   if (
     navigator.sendBeacon?.(
-      "/api/analytics/track",
+      pagePath("/api/analytics/track"),
       new Blob([body], { type: "application/json" }),
     )
   ) {
     return;
   }
-  void fetch("/api/analytics/track", {
+  void fetch(pagePath("/api/analytics/track"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,

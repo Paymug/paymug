@@ -295,8 +295,9 @@ export function buildSubscriptionStatusEmail(
     trialing: {
       eyebrow: "Free trial started",
       title: `${input.subscription.title} trial is active`,
-      intro:
-        "PayPal confirmed your subscription. Recurring billing will begin after your free trial ends.",
+      intro: input.subscription.data.transferRenewal
+        ? "Your free trial has started. Nothing to pay now: before it ends we will email you a link to pay by transfer."
+        : "PayPal confirmed your subscription. Recurring billing will begin after your free trial ends.",
     },
     active: {
       eyebrow: "Subscription active",
@@ -368,15 +369,20 @@ export function buildTransferRenewalEmail(input: {
   currency: string;
   endsAt: string;
   lastDay: boolean;
+  /** The first payment, collected as a free trial ends. */
+  trial?: boolean;
   payUrl: string;
 }): TransactionalEmailContent {
+  const name = input.trial ? `Your ${input.planName} free trial` : input.planName;
   const title = input.lastDay
-    ? `${input.planName} ends today`
-    : `${input.planName} is due for renewal`;
+    ? `${name} ends today`
+    : input.trial
+      ? `${name} ends soon`
+      : `${name} is due for renewal`;
   const layout = renderEmailLayout({
     storeName: input.storeName,
     storeLogo: input.storeLogo,
-    eyebrow: "Renew your subscription",
+    eyebrow: input.trial ? "Free trial" : "Renew your subscription",
     title,
     intro:
       "This subscription is not charged automatically. Pay by transfer to keep it going. If you already paid, you can ignore this email.",
@@ -386,6 +392,33 @@ export function buildTransferRenewalEmail(input: {
       { label: "Ends", value: formatEmailDate(input.endsAt) },
     ],
     actionLabel: "Pay now",
+    actionUrl: input.payUrl,
+  });
+  return { to: input.to, subject: title, ...layout };
+}
+
+export function buildTransferPendingEmail(input: {
+  to: string;
+  storeName: string;
+  storeLogo?: string;
+  productName: string;
+  amount: number;
+  currency: string;
+  payUrl: string;
+}): TransactionalEmailContent {
+  const title = `Finish paying for ${input.productName}`;
+  const layout = renderEmailLayout({
+    storeName: input.storeName,
+    storeLogo: input.storeLogo,
+    eyebrow: "Payment pending",
+    title,
+    intro:
+      "Your order is waiting for your transfer. Open the payment details to finish. If you already paid, you can ignore this email.",
+    rows: [
+      { label: "Product", value: input.productName },
+      { label: "Amount", value: formatMoney(input.amount, input.currency) },
+    ],
+    actionLabel: "Continue payment",
     actionUrl: input.payUrl,
   });
   return { to: input.to, subject: title, ...layout };

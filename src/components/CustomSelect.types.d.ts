@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 export interface CustomSelectOption {
   value: string;
   label: string;
+  /** Shown before the label. */
+  icon?: ReactNode;
   disabled?: boolean;
 }
 
@@ -23,6 +25,8 @@ export interface CustomSelectProps {
   menuFooter?: ReactNode;
   searchable?: boolean;
   searchPlaceholder?: string;
+  /** Offers an extra option made from the search text. */
+  createOption?(query: string): CustomSelectOption | undefined;
   onOpenChange?(open: boolean): void;
   variant?: "field" | "plain";
 }

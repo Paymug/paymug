@@ -15,7 +15,11 @@ export async function GET() {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
   return Response.json({
-    categories: await listProductCategories(user.id, user.activeStoreId),
+    categories: await listProductCategories(
+      user.id,
+      user.activeStoreId,
+      user.environment,
+    ),
   });
 }
 
@@ -30,6 +34,7 @@ export async function POST(request: Request) {
     const slug = await resolveProductCategorySlug(
       user.id,
       user.activeStoreId,
+      user.environment,
       parsed.data.slug,
     );
     const products = await listProductsByUser(
@@ -44,6 +49,7 @@ export async function POST(request: Request) {
     const category = await createProductCategory(
       user.id,
       user.activeStoreId,
+      user.environment,
       { ...parsed.data, slug },
     );
     await replaceCategoryProducts(

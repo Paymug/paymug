@@ -13,7 +13,7 @@ export default async function StoresPage() {
         Create stores and choose which storefront you are managing.
       </p>
       <StoresWorkspace
-        initialStores={await listStoresByUser(user.id)}
+        initialStores={await listStoresByUser(user.id, user.environment)}
         activeStoreId={user.activeStoreId}
         primaryStoreId={user.primaryStoreId}
         environment={user.environment}

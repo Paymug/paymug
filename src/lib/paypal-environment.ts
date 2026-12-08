@@ -10,10 +10,11 @@ export async function getPayPalEnvironmentState(
   active: PayPalMode,
   storeId?: string
 ): Promise<PayPalEnvironmentState> {
-  const store = storeId ? await getStoreById(storeId, userId) : undefined;
-  const [sandbox, live] = await Promise.all([
-    hasReadyPaymentMethod(store, "sandbox"),
-    hasReadyPaymentMethod(store, "live"),
-  ]);
+  const ready = async (mode: PayPalMode) =>
+    hasReadyPaymentMethod(
+      storeId ? await getStoreById(storeId, userId, mode) : undefined,
+      mode,
+    );
+  const [sandbox, live] = await Promise.all([ready("sandbox"), ready("live")]);
   return { active, availability: { sandbox, live } };
 }

@@ -5,11 +5,17 @@ import { usePathname } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   CheckmarkCircle02Icon,
+  Coins01Icon,
   Settings02Icon,
 } from "@hugeicons/core-free-icons";
 import type { SectionMenuProps } from "./SectionLayout.types";
 
-export function SectionMenu({ label, generalHref, items }: SectionMenuProps) {
+export function SectionMenu({
+  label,
+  generalHref,
+  currencyHref,
+  items,
+}: SectionMenuProps) {
   const pathname = usePathname();
   const link = (href: string, text: string, icon: React.ReactNode) => (
     <li key={href}>
@@ -40,6 +46,12 @@ export function SectionMenu({ label, generalHref, items }: SectionMenuProps) {
           "General",
           <HugeiconsIcon icon={Settings02Icon} size={17} aria-hidden />,
         )}
+        {currencyHref &&
+          link(
+            currencyHref,
+            "Currency",
+            <HugeiconsIcon icon={Coins01Icon} size={17} aria-hidden />,
+          )}
       </ul>
       <hr className="my-3 border-[#e8e8ee]" />
       <ul className="space-y-1">

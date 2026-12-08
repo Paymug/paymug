@@ -8,6 +8,7 @@ import type { OriginVisit } from "./customer-origin.types";
 
 export async function listOriginVisitsByEmail(
   storeId: string,
+  environment: "sandbox" | "live",
   identities: VisitorIdentity[],
 ): Promise<Map<string, OriginVisit[]>> {
   const emailByVisitorId = new Map(
@@ -33,6 +34,7 @@ export async function listOriginVisitsByEmail(
       .where(
         and(
           eq(visitorEvents.storeId, storeId),
+          eq(visitorEvents.environment, environment),
           inArray(visitorEvents.visitorId, visitorIds.slice(offset, offset + chunkSize)),
         ),
       );

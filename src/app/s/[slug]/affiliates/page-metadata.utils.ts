@@ -27,8 +27,8 @@ export async function buildAffiliateProgramMetadata(
     };
   }
   const [store, primaryStore] = await Promise.all([
-    getStoreBySlug(slug),
-    getPrimaryStore(),
+    getStoreBySlug(slug, await getRequestMode()),
+    getPrimaryStore(await getRequestMode()),
   ]);
   if (!store?.affiliatesEnabled) {
     return {

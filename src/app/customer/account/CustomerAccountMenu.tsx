@@ -10,6 +10,8 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { modePath, pagePath, stripSandboxPrefix } from "@/lib/store-mode.utils";
+import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
 const menuItems = [
   { href: "/customer/account", label: "Profile details", icon: UserCircleIcon },
@@ -22,14 +24,15 @@ const menuItems = [
 ];
 
 export function CustomerAccountMenu() {
+  const mode = useCustomerMode();
   const pathname = usePathname();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
 
   async function signOut() {
     setSigningOut(true);
-    await fetch("/api/customer/auth/logout", { method: "POST" });
-    router.push("/customer/login");
+    await fetch(pagePath("/api/customer/auth/logout"), { method: "POST" });
+    router.push(pagePath("/customer/login"));
     router.refresh();
   }
 
@@ -41,9 +44,9 @@ export function CustomerAccountMenu() {
       {menuItems.map(({ href, label, icon: Icon }) => (
         <Link
           key={href}
-          href={href}
+          href={modePath(mode, href)}
           className={`mb-1 flex min-h-10 items-center gap-3 rounded-lg px-3.5 text-sm font-medium transition ${
-            pathname === href
+            stripSandboxPrefix(pathname) === href
               ? "bg-[#f7f7f8] text-[#333]"
               : "text-[#555563] hover:bg-[#f7f7f8]"
           }`}

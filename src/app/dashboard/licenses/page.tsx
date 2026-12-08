@@ -21,7 +21,7 @@ export default async function LicensesPage({
 }) {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
   const cookieJar = await cookies();
@@ -47,7 +47,7 @@ export default async function LicensesPage({
         : license.subtitle;
     if (email) customerEmails.add(email);
   }
-  const accounts = await listCustomerAccountsByEmails([...customerEmails]);
+  const accounts = await listCustomerAccountsByEmails([...customerEmails], user.environment);
 
   const customerNames = new Map<string, string>();
   for (const record of customerRecords) {

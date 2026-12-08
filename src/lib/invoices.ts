@@ -104,7 +104,7 @@ export function buildInvoiceItems(
 
 async function buildInvoice(order: Order): Promise<Invoice> {
   const store = order.storeId
-    ? await getStoreById(order.storeId).catch(() => undefined)
+    ? await getStoreById(order.storeId, undefined, order.environment).catch(() => undefined)
     : undefined;
   const subtotal =
     order.productPrice ??

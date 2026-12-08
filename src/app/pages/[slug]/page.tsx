@@ -24,7 +24,7 @@ export default async function PublicStorePage({
 }: PublicStorePageProps) {
   const { slug } = await params;
   if (!(await hasProFeature("pages"))) notFound();
-  const store = await getPrimaryStore();
+  const store = await getPrimaryStore(await getRequestMode());
   if (!store) notFound();
   const [viewer, seller] = await Promise.all([
     getSessionUser(),
@@ -52,7 +52,7 @@ export default async function PublicStorePage({
     <div className="flex min-h-screen flex-col bg-white">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && environment !== "sandbox"}
+        enabled={store.analyticsEnabled}
       />
       {environment === "sandbox" && <StoreTestModeRibbon />}
       <header className="mx-auto flex w-full max-w-5xl flex-col justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center">
@@ -80,7 +80,7 @@ export default async function PublicStorePage({
           {viewer?.id === store.userId && (
             <StorefrontNotifications
               userId={viewer.id}
-              environment={viewer.environment}
+              environment={environment}
             />
           )}
         </div>

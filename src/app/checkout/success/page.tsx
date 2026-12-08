@@ -29,8 +29,13 @@ import { resolveReturnUrl, returnUrlCustomKey } from "@/lib/return-url";
 import { getStoreById } from "@/lib/stores";
 import { AutoRedirect } from "./AutoRedirect";
 import { AutoRefresh } from "./AutoRefresh";
+import { PaymentSwitcher } from "./PaymentSwitcher";
+import { getPaymentSwitch } from "./payment-switch.utils";
+import { CopyReferenceButton } from "./CopyReferenceButton";
+import { CopyValueButton } from "./CopyValueButton";
 import { getRequestMode } from "@/lib/request-mode";
 import { modePath } from "@/lib/store-mode.utils";
+import { getOrderCharge } from "@/lib/currency.utils";
 
 type Props = {
   searchParams: Promise<{ orderId?: string }>;
@@ -92,45 +97,79 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
 
   const plugin = getPlugin(order.gateway, "payment");
   if (order.status === "pending" && plugin?.transfer) {
-    const settings = await getPluginSettings(plugin, order.storeId);
+    const settings = await getPluginSettings(plugin, order.storeId, order.environment);
     const qrCode = await getTransferQrCode(plugin, order, settings);
+    const paymentSwitch = await getPaymentSwitch(order);
     return (
       <Shell>
-        <h1 className="text-2xl font-bold">Complete your purchase</h1>
-        <p className="mt-2 text-muted">
-          Send the transfer below to pay for {order.productName}.
-        </p>
-        {qrCode && (
-          <div className="mt-6 flex flex-col items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={qrCode}
-              alt="Bank transfer QR code"
-              className="w-64 max-w-full rounded-xl border border-border"
-            />
-            <p className="text-sm text-muted">
-              Scan with your banking app, or enter the details below.
-            </p>
-          </div>
-        )}
-        <div className={`${cardClass} mt-6 w-full p-5 text-left`}>
-          <Row label="Amount" value={formatMoney(order.amount, order.currency)} />
-          <Row label="Reference" value={getTransferReference(order.id)} />
-          {plugin.transfer.details(settings).map(({ label, value }) => (
-            <Row key={label} label={label} value={value} />
-          ))}
+        <div className="w-full text-left">
+          <PaymentSwitcher
+            options={paymentSwitch}
+            showCurrent
+            header={
+              <>
+                <h1 className="text-2xl font-bold">Complete your purchase</h1>
+                <p className="mt-2 text-muted">Pay for {order.productName}.</p>
+              </>
+            }
+          >
+            <div className={`${cardClass} mt-6 w-full p-5 text-left`}>
+              {qrCode && (
+                <div className="mb-3 flex flex-col items-center gap-2 border-b border-border pb-4">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrCode}
+                    alt="Bank transfer QR code"
+                    className="w-44 max-w-full rounded-xl border border-border"
+                  />
+                  <p className="text-center text-sm text-muted">
+                    Scan with your banking app, or enter the details below.
+                  </p>
+                </div>
+              )}
+              <Row
+                label="Amount"
+                value={formatMoney(
+                  getOrderCharge(order).amount,
+                  getOrderCharge(order).currency,
+                )}
+              />
+              {plugin.transfer.details(settings).map(({ label, value }) => (
+                <Row
+                  key={label}
+                  label={label}
+                  value={
+                    <span className="inline-flex items-center gap-1.5">
+                      {value}
+                      <CopyValueButton label={label} value={value} />
+                    </span>
+                  }
+                />
+              ))}
+            </div>
+            <div className="mt-4 w-full">
+              <p className="text-sm font-semibold uppercase tracking-wide text-amber-800">
+                Important: payment reference
+              </p>
+              <p className="mt-1 text-sm text-muted">
+                Put this exact code in the transfer message. Without it your
+                payment cannot be matched to your order.
+              </p>
+              <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 p-5 text-center">
+                <p className="select-all break-all font-mono text-2xl font-bold text-amber-950">
+                  {getTransferReference(order.id)}
+                </p>
+              </div>
+              <CopyReferenceButton value={getTransferReference(order.id)} />
+            </div>
+            {order.paymentFailureDetails && (
+              <div className="mt-4 w-full text-left">
+                <Alert>{order.paymentFailureDetails}</Alert>
+              </div>
+            )}
+            <AutoRefresh seconds={15} />
+          </PaymentSwitcher>
         </div>
-        <p className="mt-3 text-sm text-muted">
-          Send the exact amount and put the reference in the payment reference
-          field, otherwise the payment cannot be matched. Keep this page&apos;s
-          link: it updates once the money arrives.
-        </p>
-        {order.paymentFailureDetails && (
-          <div className="mt-4 w-full text-left">
-            <Alert>{order.paymentFailureDetails}</Alert>
-          </div>
-        )}
-        <AutoRefresh seconds={15} />
       </Shell>
     );
   }
@@ -145,22 +184,33 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
 
   if (order.status !== "paid") {
     const product = await findProductForOrder(order);
+    const paymentSwitch =
+      order.status === "failed" ? await getPaymentSwitch(order) : undefined;
     return (
       <Shell>
-        <h1 className="text-2xl font-bold">Payment incomplete</h1>
-        <p className="mt-2 text-muted">
-          This order is currently <strong>{order.status}</strong>.
-        </p>
-        <Link
-          href={
-            product
-              ? getProductPublicPath(product)
-              : `/buy/${order.productId}`
+        <PaymentSwitcher
+          options={paymentSwitch}
+          showCurrent={false}
+          header={
+            <>
+              <h1 className="text-2xl font-bold">Payment incomplete</h1>
+              <p className="mt-2 text-muted">
+                This order is currently <strong>{order.status}</strong>.
+              </p>
+            </>
           }
-          className={`${buttonBaseClass} ${buttonVariantClasses.primary} mt-6`}
         >
-          Try again
-        </Link>
+          <Link
+            href={
+              product
+                ? getProductPublicPath(product)
+                : `/buy/${order.productId}`
+            }
+            className={`${buttonBaseClass} ${buttonVariantClasses.primary} mt-6`}
+          >
+            Try again
+          </Link>
+        </PaymentSwitcher>
       </Shell>
     );
   }
@@ -199,7 +249,8 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
   const returnUrl = requestedReturnUrl
     ? resolveReturnUrl(requestedReturnUrl, {
         allowedDomains:
-          (await getStoreById(order.storeId))?.allowedRedirectDomains ?? [],
+          (await getStoreById(order.storeId, undefined, order.environment))
+            ?.allowedRedirectDomains ?? [],
         sandbox: order.environment === "sandbox",
       })
     : undefined;
@@ -231,7 +282,14 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
       </p>
 
       <div className={`${cardClass} mt-8 w-full max-w-md p-6 text-left`}>
-        <Row label="Amount" value={formatMoney(order.amount, order.currency)} />
+        <Row
+          label="Amount"
+          value={`${formatMoney(order.amount, order.currency)}${
+            order.chargeCurrency && order.amount > 0
+              ? ` (paid as ${formatMoney(getOrderCharge(order).amount, order.chargeCurrency)})`
+              : ""
+          }`}
+        />
         <Row label="Email" value={order.customerEmail} />
         <Row label="Order ID" value={order.id.slice(0, 8) + "…"} />
         {order.paidAt && (
@@ -365,7 +423,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
+    <div className="flex items-center justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
       <span className="text-muted">{label}</span>
       <span className="font-medium">{value}</span>
     </div>

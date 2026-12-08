@@ -78,6 +78,7 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
 
 export async function buildDashboardOrderItems(
   userId: string,
+  environment: "sandbox" | "live",
   orders: Order[],
   originVisitsByEmail: Map<string, OriginVisit[]>,
 ): Promise<DashboardOrderItem[]> {
@@ -87,10 +88,10 @@ export async function buildDashboardOrderItems(
     ),
   ];
   const [licenses, customers] = await Promise.all([
-    listFeatureRecords(userId, "licenses"),
+    listFeatureRecords(userId, "licenses", environment),
     Promise.all(
       uniqueEmails.map(async (email) => {
-        const customer = await findCustomerByEmail(email);
+        const customer = await findCustomerByEmail(email, environment);
         return [email, customer] as const;
       })
     ),

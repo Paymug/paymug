@@ -11,6 +11,7 @@ import type {
   AffiliateReferralToolsProps,
   AffiliateUsernameResponse,
 } from "./AffiliateReferralTools.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function AffiliateReferralTools({
   program,
@@ -35,7 +36,7 @@ export function AffiliateReferralTools({
     setError(null);
     try {
       const response = await fetch(
-        `/api/customer/affiliates/${program.affiliate?.id}`,
+        pagePath(`/api/customer/affiliates/${program.affiliate?.id}`),
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },

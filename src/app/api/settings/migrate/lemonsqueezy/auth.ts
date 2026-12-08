@@ -37,7 +37,7 @@ async function withStore(
   action: "read" | "write",
 ): Promise<{ user: MigrationUser } | { error: Response }> {
   // A new account has no store row yet; importing would break on the FK.
-  if (action === "write" && !(await getStoreById(user.activeStoreId, user.id))) {
+  if (action === "write" && !(await getStoreById(user.activeStoreId, user.id, user.environment))) {
     return { error: jsonError("Create a store before migrating", 409) };
   }
   return { user };

@@ -68,19 +68,11 @@ export function RedirectSettings() {
   return (
     <div className={`${dashboardPageClass} !max-w-xl pb-12`}>
       <h1 className="sr-only">Redirects</h1>
-      <section className="py-8 text-center sm:py-12">
-        <p className="text-sm font-semibold uppercase tracking-wider text-accent-hover">
-          Redirects
-        </p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#333]">
-          Allowed redirect domains
-        </h2>
-        <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-[#74748f]">
+      <p className="mx-auto max-w-2xl py-6 text-center text-sm leading-relaxed text-[#74748f]">
           A checkout link can send buyers back to your app with{" "}
           <code>?[return_url]=https://…</code>. Only hosts listed here are
           honored; anything else falls back to the product redirect URL.
         </p>
-      </section>
 
       {error && (
         <div className="mb-4">

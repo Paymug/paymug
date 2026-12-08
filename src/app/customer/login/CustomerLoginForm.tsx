@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Alert, Button, Input } from "@/components/ui";
 import type { CustomerAuthResponse } from "./CustomerLoginForm.types";
 import type { CustomerLoginFormProps } from "./CustomerLoginForm.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function CustomerLoginForm({ nextPath }: CustomerLoginFormProps) {
   const router = useRouter();
@@ -21,9 +22,9 @@ export function CustomerLoginForm({ nextPath }: CustomerLoginFormProps) {
     setMessage(null);
     setError(null);
     const response = await fetch(
-      usePassword
+      pagePath(usePassword
         ? "/api/customer/auth/password"
-        : "/api/customer/auth/request-link",
+        : "/api/customer/auth/request-link"),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -46,7 +47,7 @@ export function CustomerLoginForm({ nextPath }: CustomerLoginFormProps) {
       return;
     }
     if (usePassword) {
-      router.push(nextPath || "/customer");
+      router.push(nextPath || pagePath("/customer"));
       router.refresh();
       return;
     }

@@ -13,11 +13,14 @@ import { CustomerPortalFrame } from "../CustomerPortalFrame";
 import { AffiliateProductDrawer } from "./AffiliateProductDrawer";
 import type { CustomerAffiliatePortalProps } from "./CustomerAffiliatePortal.types";
 import type { CustomerAffiliateProduct } from "@/lib/customer-affiliate-portal.types";
+import { modePath } from "@/lib/store-mode.utils";
+import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
 export function CustomerAffiliateProductsPortal({
   customer,
   data,
 }: CustomerAffiliatePortalProps) {
+  const mode = useCustomerMode();
   const [selectedStoreId, setSelectedStoreId] = useState(data.programs[0]?.storeId || "");
   const [selectedProduct, setSelectedProduct] = useState<CustomerAffiliateProduct | null>(null);
   const program = data.programs.find((candidate) => candidate.storeId === selectedStoreId) || data.programs[0];
@@ -59,7 +62,7 @@ export function CustomerAffiliateProductsPortal({
             <HugeiconsIcon icon={PackageIcon} size={28} className="mx-auto text-[#b08500]" />
             <h3 className="mt-4 text-xl font-semibold">Product links become available after approval</h3>
             <p className="mt-2 text-sm text-[#85859d]">Check your application and referral status from Affiliate Overview.</p>
-            <Link href="/customer/affiliate" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#8a6800]">Open overview <HugeiconsIcon icon={ArrowRight02Icon} size={15} /></Link>
+            <Link href={modePath(mode, "/customer/affiliate")} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#8a6800]">Open overview <HugeiconsIcon icon={ArrowRight02Icon} size={15} /></Link>
           </div>
         ) : program.products.length ? (
           <div className="overflow-x-auto rounded-2xl border border-[#e8e8ee] bg-white">

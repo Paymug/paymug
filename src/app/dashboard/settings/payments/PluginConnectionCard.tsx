@@ -1,17 +1,22 @@
 import { Alert } from "@/components/ui";
+import { PluginWebhookTest } from "./PluginWebhookTest";
 import type { PluginConnectionCardProps } from "./page.types";
 
 export function PluginConnectionCard({
   status,
   setupSteps,
+  testPluginId,
 }: PluginConnectionCardProps) {
   return (
     <div className="space-y-3 text-sm">
-      {status.envReady ? (
+      {status.missingEnvVars.length === 0 ? (
         <Alert variant="success">Credentials found.</Alert>
       ) : (
         <Alert>
-          Missing environment variables: {status.missingEnvVars.join(", ")}
+          {status.envReady
+            ? "Automatic payment confirmation is off. Missing"
+            : "Missing environment variables"}
+          : {status.missingEnvVars.join(", ")}
         </Alert>
       )}
       {status.missingSettings.length > 0 && (
@@ -37,6 +42,7 @@ export function PluginConnectionCard({
           ))}
         </ol>
       )}
+      {testPluginId && <PluginWebhookTest pluginId={testPluginId} />}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type {
   CustomerPasswordSettingsProps,
   CustomerPasswordSettingsResponse,
 } from "./CustomerPasswordSettings.types";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function CustomerPasswordSettings({
   hasPassword,
@@ -28,7 +29,7 @@ export function CustomerPasswordSettings({
       setError("Passwords do not match");
       return;
     }
-    const response = await fetch("/api/customer/password", {
+    const response = await fetch(pagePath("/api/customer/password"), {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),

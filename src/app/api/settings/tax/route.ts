@@ -11,7 +11,7 @@ const schema = z.object({ stripeTaxEnabled: z.boolean() });
 export async function GET() {
   const user = await getSessionUser();
   if (!user) return jsonError("Unauthorized", 401);
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return jsonError("Store not found", 404);
   const connection = await getStripeCredentials(
     user.id,
@@ -67,7 +67,8 @@ export async function PATCH(request: Request) {
   }
   const store = await updateStore(user.activeStoreId, user.id, {
     stripeTaxEnabled: parsed.data.stripeTaxEnabled,
-  });
+  },
+    user.environment,);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ enabled: store.stripeTaxEnabled });
 }

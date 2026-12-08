@@ -5,6 +5,8 @@ export interface DashboardNotificationsProps {
   initialHasUnread: boolean;
   initialUnreadCount?: number;
   buttonClassName?: string;
+  /** Set outside the dashboard; the dashboard uses its own switch. */
+  mode?: import("@/lib/types").PayPalMode;
 }
 
 export interface DashboardTopbarProps extends DashboardNotificationsProps {}

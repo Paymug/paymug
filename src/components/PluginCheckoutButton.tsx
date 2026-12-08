@@ -11,7 +11,8 @@ import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
 export function PluginCheckoutButton({
   provider,
   disabled,
-  several,
+  label,
+  variant = "primary",
   ...details
 }: PluginCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
@@ -37,19 +38,23 @@ export function PluginCheckoutButton({
       {error && <Alert>{error}</Alert>}
       <Button
         type="button"
-        className="w-full bg-accent hover:bg-accent-hover"
+        variant={variant}
+        className={
+          variant === "outline"
+            ? "h-12 w-full !border !border-[#d6d6de] bg-white"
+            : "w-full"
+        }
         disabled={disabled || loading}
         onClick={checkout}
       >
-        {provider.transfer
-          ? loading
+        {loading
+          ? provider.transfer
             ? "Opening…"
-            : several
-              ? `Continue with ${provider.name}`
-              : "Continue"
-          : loading
-            ? `Opening ${provider.name}…`
-            : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`}
+            : `Opening ${provider.name}…`
+          : label ??
+            (provider.transfer
+              ? "Continue"
+              : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`)}
       </Button>
     </div>
   );

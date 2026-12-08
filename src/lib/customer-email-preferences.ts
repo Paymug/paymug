@@ -6,7 +6,6 @@ import {
   customerEmailPreferences,
   featureRecords,
   orders,
-  stores,
 } from "@/db/schema";
 import type {
   CustomerEmailPreferenceCategory,
@@ -14,6 +13,7 @@ import type {
   CustomerStoreEmailPreferences,
 } from "./customer-email-preferences.types";
 import { uid } from "./utils";
+import { listStoresByIds } from "./stores";
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -29,17 +29,18 @@ export function normalizeCustomerEmailPreferenceCategory(
 
 export async function listCustomerStoreEmailPreferences(
   email: string,
+  environment: "sandbox" | "live",
 ): Promise<CustomerStoreEmailPreferences[]> {
   const db = await getDb();
   const normalizedEmail = normalizeEmail(email);
   const [customerOrders, relatedRecords] = await Promise.all([
     db.query.orders.findMany({
       columns: { storeId: true },
-      where: sql`lower(${orders.customerEmail}) = ${normalizedEmail}`,
+      where: sql`lower(${orders.customerEmail}) = ${normalizedEmail} AND ${orders.environment} = ${environment}`,
     }),
     db.query.featureRecords.findMany({
       columns: { feature: true, title: true, data: true },
-      where: sql`(
+      where: sql`${featureRecords.environment} = ${environment} AND (
         (${featureRecords.feature} = 'subscriptions' AND lower(${featureRecords.subtitle}) = ${normalizedEmail})
         OR (${featureRecords.feature} = 'subscribers' AND lower(${featureRecords.title}) = ${normalizedEmail})
       )`,
@@ -61,10 +62,11 @@ export async function listCustomerStoreEmailPreferences(
   if (storeIds.size === 0) return [];
   const ids = [...storeIds];
   const [storeRows, preferenceRows] = await Promise.all([
-    db.query.stores.findMany({ where: inArray(stores.id, ids) }),
+    listStoresByIds(ids, environment),
     db.query.customerEmailPreferences.findMany({
       where: and(
         inArray(customerEmailPreferences.storeId, ids),
+        eq(customerEmailPreferences.environment, environment),
         sql`lower(${customerEmailPreferences.email}) = ${normalizedEmail}`,
       ),
     }),
@@ -77,7 +79,7 @@ export async function listCustomerStoreEmailPreferences(
     return {
       storeId: store.id,
       storeName: store.name,
-      storeLogoImageUrl: store.logoImageUrl ?? undefined,
+      storeLogoImageUrl: store.logoImageUrl,
       marketingEnabled: preference?.marketingEnabled ?? true,
       productUpdatesEnabled: preference?.productUpdatesEnabled ?? true,
       affiliateUpdatesEnabled: preference?.affiliateUpdatesEnabled ?? true,
@@ -93,10 +95,14 @@ export interface StoreCustomerEmailPreference {
 
 export async function listStoreCustomerEmailPreferences(
   storeId: string,
+  environment: "sandbox" | "live",
 ): Promise<StoreCustomerEmailPreference[]> {
   const db = await getDb();
   const rows = await db.query.customerEmailPreferences.findMany({
-    where: eq(customerEmailPreferences.storeId, storeId),
+    where: and(
+      eq(customerEmailPreferences.storeId, storeId),
+      eq(customerEmailPreferences.environment, environment),
+    ),
   });
   return rows.map((row) => ({
     email: normalizeEmail(row.email),
@@ -107,6 +113,7 @@ export async function listStoreCustomerEmailPreferences(
 
 export async function updateCustomerStoreEmailPreferences(
   email: string,
+  environment: "sandbox" | "live",
   input: CustomerEmailPreferencesUpdate,
 ): Promise<void> {
   const db = await getDb();
@@ -117,6 +124,7 @@ export async function updateCustomerStoreEmailPreferences(
     .values({
       id: uid(),
       storeId: input.storeId,
+      environment,
       email: normalizedEmail,
       marketingEnabled: input.marketingEnabled,
       productUpdatesEnabled: input.productUpdatesEnabled,
@@ -125,7 +133,11 @@ export async function updateCustomerStoreEmailPreferences(
       updatedAt: now,
     })
     .onConflictDoUpdate({
-      target: [customerEmailPreferences.storeId, customerEmailPreferences.email],
+      target: [
+        customerEmailPreferences.storeId,
+        customerEmailPreferences.environment,
+        customerEmailPreferences.email,
+      ],
       set: {
         marketingEnabled: input.marketingEnabled,
         productUpdatesEnabled: input.productUpdatesEnabled,
@@ -138,6 +150,7 @@ export async function updateCustomerStoreEmailPreferences(
 export async function disableCustomerEmailCategory(
   email: string,
   storeId: string,
+  environment: "sandbox" | "live",
   category: CustomerEmailPreferenceCategory,
 ): Promise<void> {
   const db = await getDb();
@@ -145,10 +158,11 @@ export async function disableCustomerEmailCategory(
   const current = await db.query.customerEmailPreferences.findFirst({
     where: and(
       eq(customerEmailPreferences.storeId, storeId),
+      eq(customerEmailPreferences.environment, environment),
       eq(customerEmailPreferences.email, normalizedEmail),
     ),
   });
-  await updateCustomerStoreEmailPreferences(email, {
+  await updateCustomerStoreEmailPreferences(email, environment, {
     storeId,
     marketingEnabled:
       category === "marketing" ? false : current?.marketingEnabled ?? true,
@@ -166,6 +180,7 @@ export async function disableCustomerEmailCategory(
 export async function filterRecipientsByEmailPreferences<T extends { email: string }>(
   recipients: T[],
   storeId: string,
+  environment: "sandbox" | "live",
   category: CustomerEmailPreferenceCategory,
 ): Promise<T[]> {
   if (recipients.length === 0) return recipients;
@@ -180,6 +195,7 @@ export async function filterRecipientsByEmailPreferences<T extends { email: stri
     columns: { email: true },
     where: and(
       eq(customerEmailPreferences.storeId, storeId),
+      eq(customerEmailPreferences.environment, environment),
       eq(disabledColumn, false),
     ),
   });

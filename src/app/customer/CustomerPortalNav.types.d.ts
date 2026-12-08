@@ -5,5 +5,4 @@ export interface CustomerPortalNavProps {
   customer: PublicCustomer;
   affiliateEnabled: boolean;
   branding?: CustomerPortalBranding;
-  mode?: import("@/lib/types").PayPalMode;
 }

@@ -16,7 +16,7 @@ export async function scheduleCheckoutReminder(
   input: ScheduleCheckoutReminderInput,
 ): Promise<void> {
   const [store, proEnabled] = await Promise.all([
-    getStoreById(input.storeId, input.userId),
+    getStoreById(input.storeId, input.userId, input.environment),
     hasProFeature("automations"),
   ]);
   if (!store?.abandonedCheckoutRemindersEnabled || !proEnabled) return;

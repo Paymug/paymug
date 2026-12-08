@@ -1,0 +1,52 @@
+import "server-only";
+
+import { headers } from "next/headers";
+import { findProductById } from "@/lib/db";
+import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
+import { listCheckoutMethods } from "@/lib/payment-methods";
+import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
+import { isSubscriptionProduct } from "@/lib/product-billing";
+import { effectiveProduct } from "@/lib/product-variants";
+import { getStoreById } from "@/lib/stores";
+import type { Order } from "@/lib/types";
+import type { PaymentSwitch } from "./PaymentSwitcher.types";
+
+/** What an unpaid order can be paid with instead. */
+export async function getPaymentSwitch(
+  order: Order,
+): Promise<PaymentSwitch | undefined> {
+  // A renewal belongs to a running subscription: paying it another way would
+  // start a second one.
+  if (order.id.startsWith("sub-")) return undefined;
+  const loaded = await findProductById(order.productId);
+  const product = loaded && effectiveProduct(loaded, order.custom);
+  if (!product || product.status !== "published") return undefined;
+  const store = await getStoreById(product.storeId, product.userId, product.environment);
+  if (!store || product.environment !== order.environment) return undefined;
+
+  const methods = await listCheckoutMethods(product, store, await headers());
+  const credentials = [product.userId, product.environment, product.storeId] as const;
+  const [paypal, stripe, plugins] = await Promise.all([
+    methods.includes("paypal") ? getPayPalCredentials(...credentials) : undefined,
+    methods.includes("stripe") ? getStripeCredentials(...credentials) : undefined,
+    listCheckoutPlugins(methods, product, order.amount),
+  ]);
+
+  return {
+    current: order.gateway,
+    paypalClientId: paypal?.clientId,
+    stripe: Boolean(stripe),
+    plugins,
+    subscription: isSubscriptionProduct(product),
+    mode: order.environment,
+    currency: product.currency,
+    checkout: {
+      productId: product.id,
+      customAmount: product.customAmountEnabled ? order.productPrice : undefined,
+      custom: order.custom,
+      customerEmail: order.customerEmail,
+      customerName: order.customerName,
+      discountCode: order.discountCode,
+    },
+  };
+}

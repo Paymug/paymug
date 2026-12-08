@@ -35,7 +35,7 @@ export default async function AnalyticsPage({
 }: AnalyticsPageProps) {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
   if (!store.analyticsEnabled) {
@@ -73,8 +73,13 @@ export default async function AnalyticsPage({
   // Orders are only shown for the current range; pad a day for tz shifts.
   const orderRange = getUtcQueryRange(filter.startDate, filter.endDate);
   const [rawEvents, rawEarliestDate, products, rawOrders] = await Promise.all([
-    listVisitorEvents(store.id, queryRange.startDate, queryRange.endDate),
-    getEarliestVisitorEventDate(store.id),
+    listVisitorEvents(
+      store.id,
+      user.environment,
+      queryRange.startDate,
+      queryRange.endDate,
+    ),
+    getEarliestVisitorEventDate(store.id, user.environment),
     listProductSummariesByUser(user.id, store.id, user.environment),
     listOrderMetricsByUser(user.id, store.id, user.environment, {
       from: orderRange.startDate,

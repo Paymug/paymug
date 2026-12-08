@@ -20,6 +20,7 @@ import {
   calculateCustomerAffiliateEstimate,
   getCustomerAffiliateCommissionLabel,
 } from "./customer-affiliate.utils";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function CustomerAffiliateJoin({
   customer,
@@ -54,7 +55,7 @@ export function CustomerAffiliateJoin({
     setSubmitting(true);
     setError(null);
     const response = await fetch(
-      `/api/stores/${encodeURIComponent(program.storeSlug)}/affiliates`,
+      pagePath(`/api/stores/${encodeURIComponent(program.storeSlug)}/affiliates`),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },

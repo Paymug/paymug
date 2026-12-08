@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { findUserById } from "./db";
 import { getActiveStoreForUser } from "./stores";
-import type { PublicUser, Store, User } from "./types";
+import type { PayPalMode, PublicUser, Store, User } from "./types";
 import { getRequiredRuntimeEnvValue } from "./runtime-env";
 import { getRequestMode } from "./request-mode";
 
@@ -87,11 +87,19 @@ export function runAsApiKeyUser<T>(userId: string, fn: () => Promise<T>): Promis
   return apiKeyUserContext.run(userId, fn);
 }
 
-async function loadPublicUser(userId: string): Promise<PublicUser | null> {
+async function loadPublicUser(
+  userId: string,
+  mode?: PayPalMode,
+): Promise<PublicUser | null> {
   const user = await findUserById(userId);
   if (!user) return null;
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
-  return toPublicUser(user, store);
+  const environment = mode ?? user.environment;
+  const store = await getActiveStoreForUser(
+    user.id,
+    user.activeStoreId,
+    environment,
+  );
+  return { ...toPublicUser(user, store), environment };
 }
 
 /** Session user id from the cookie alone, without loading user or store rows. */
@@ -104,8 +112,7 @@ export async function getSessionUser(): Promise<PublicUser | null> {
   const apiKeyUserId = apiKeyUserContext.getStore();
   if (apiKeyUserId) {
     // API callers pick the mode with the address, not the dashboard switch.
-    const user = await loadPublicUser(apiKeyUserId);
-    return user && { ...user, environment: await getRequestMode() };
+    return loadPublicUser(apiKeyUserId, await getRequestMode());
   }
   const jar = await cookies();
   const token = jar.get(COOKIE_NAME)?.value;

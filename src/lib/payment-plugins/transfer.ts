@@ -9,6 +9,7 @@ import { findOrderById, updateOrder } from "@/lib/db";
 import { formatMoney } from "@/lib/format";
 import { completePluginOrder } from "./order";
 import type { PluginOrderScope } from "./order.types";
+import { getOrderCharge } from "@/lib/currency.utils";
 
 /** No 0/O or 1/I, so it survives being retyped. */
 const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -55,13 +56,13 @@ export async function completeTransfer(
 ) {
   const order = await findOrderByReference(event.reference, scope);
   if (!order || order.status !== "pending") return;
-  const currency = order.currency.toUpperCase();
+  const charge = getOrderCharge(order);
   if (
-    event.currency.toUpperCase() !== currency ||
-    event.amount < order.amount
+    event.currency.toUpperCase() !== charge.currency ||
+    event.amount < charge.amount
   ) {
     await updateOrder(order.id, {
-      paymentFailureDetails: `Received ${formatMoney(event.amount, event.currency)} (payment ${event.paymentId}), expected ${formatMoney(order.amount, currency)}.`,
+      paymentFailureDetails: `Received ${formatMoney(event.amount, event.currency)} (payment ${event.paymentId}), expected ${formatMoney(charge.amount, charge.currency)}.`,
     });
     return;
   }
@@ -69,8 +70,8 @@ export async function completeTransfer(
     {
       type: "paid",
       orderId: order.id,
-      amount: order.amount,
-      currency: order.currency,
+      amount: charge.amount,
+      currency: charge.currency,
       paymentId: event.paymentId,
     },
     scope,

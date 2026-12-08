@@ -2,11 +2,14 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { products, stores } from "@/db/schema";
+import { products } from "@/db/schema";
+import { listStoresByIds } from "./stores";
+import type { PayPalMode } from "./types";
 
 export async function loadCustomerPortalResources(
   productIds: string[],
   storeIds: string[],
+  environment: PayPalMode,
 ) {
   const db = await getDb();
   const uniqueProductIds = [...new Set(productIds)];
@@ -40,19 +43,7 @@ export async function loadCustomerPortalResources(
           where: inArray(products.id, uniqueProductIds),
         })
       : Promise.resolve([]),
-    uniqueStoreIds.length
-      ? db.query.stores.findMany({
-          columns: {
-            id: true,
-            name: true,
-            slug: true,
-            logoImageUrl: true,
-            affiliatesEnabled: true,
-            paymentGateway: true,
-          },
-          where: inArray(stores.id, uniqueStoreIds),
-        })
-      : Promise.resolve([]),
+    listStoresByIds(uniqueStoreIds, environment),
   ]);
 
   return {

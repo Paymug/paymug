@@ -16,6 +16,7 @@ import {
   buildAffiliateEmbedCode,
   getProductAffiliatePath,
 } from "./affiliate-referral-tools.utils";
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function AffiliateProductDrawer({
   product,
@@ -61,7 +62,7 @@ export function AffiliateProductDrawer({
     product,
     program.affiliate.code,
   );
-  const trackingUrl = `${window.location.origin}${trackingPath}`;
+  const trackingUrl = `${window.location.origin}${pagePath(trackingPath)}`;
   const embedCode = buildAffiliateEmbedCode(format, trackingUrl, product);
 
   async function copy(value: string, key: string) {

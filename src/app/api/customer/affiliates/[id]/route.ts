@@ -9,6 +9,8 @@ import { getStoreById } from "@/lib/stores";
 import { jsonError } from "@/lib/utils";
 import type { CustomerAffiliateRouteContext } from "./route.types";
 import { requireProFeature } from "@/lib/pro-feature-access";
+import { modePath } from "@/lib/store-mode.utils";
+import { getRequestMode } from "@/lib/request-mode";
 
 const usernameSchema = z.object({
   username: z
@@ -35,11 +37,12 @@ export async function PATCH(
     return jsonError(parsed.error.issues[0]?.message || "Invalid username");
   }
 
+  const mode = await getRequestMode();
   const { id } = await params;
   const affiliate = await findFeatureRecord(id);
   if (
     !affiliate ||
-    affiliate.environment !== "live" ||
+    affiliate.environment !== mode ||
     affiliate.feature !== "affiliates" ||
     affiliate.status !== "active" ||
     affiliate.subtitle?.trim().toLowerCase() !== customer.email.toLowerCase()
@@ -51,14 +54,14 @@ export async function PATCH(
   }
   const storeId = String(affiliate.data.storeId || "");
   const store = storeId
-    ? await getStoreById(storeId, affiliate.userId)
+    ? await getStoreById(storeId, affiliate.userId, mode)
     : undefined;
   if (!store) return jsonError("Store not found", 404);
 
   const affiliates = await listFeatureRecords(
     affiliate.userId,
     "affiliates",
-    "live"
+    mode
   );
   const usernameTaken = affiliates.some(
     (candidate) =>
@@ -72,7 +75,7 @@ export async function PATCH(
     data: {
       ...affiliate.data,
       code: parsed.data.username,
-      trackingPath: `/r/${store.slug}/${parsed.data.username}`,
+      trackingPath: modePath(mode, `/r/${store.slug}/${parsed.data.username}`),
       usernameSetAt: new Date().toISOString(),
     },
   });

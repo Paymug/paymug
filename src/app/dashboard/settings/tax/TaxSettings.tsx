@@ -65,18 +65,10 @@ export function TaxSettings() {
   return (
     <div className={`${dashboardPageClass} !max-w-xl pb-12`}>
       <h1 className="sr-only">Tax</h1>
-      <section className="py-8 text-center sm:py-12">
-        <p className="text-sm font-semibold uppercase tracking-wider text-accent-hover">
-          Tax
-        </p>
-        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#333]">
-          Stripe Tax
-        </h2>
-        <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-[#74748f]">
+      <p className="mx-auto max-w-2xl py-6 text-center text-sm leading-relaxed text-[#74748f]">
           Automatically calculate and collect sales tax, VAT and GST at Stripe
           Checkout.
         </p>
-      </section>
 
       {error && (
         <div className="mb-4">

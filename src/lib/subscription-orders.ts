@@ -18,6 +18,9 @@ import type {
   RecordSubscriptionPaymentOrderInput,
 } from "./subscription-orders.types";
 import { normalizeCheckoutCustomData } from "./checkout-custom-data";
+import { chargeFields, resolvePluginCharge } from "./payment-plugins/charge";
+import { getPlugin } from "./payment-plugins/registry";
+import { getPluginSettings } from "./payment-plugins/settings";
 
 export async function createPendingSubscriptionOrder(
   input: CreatePendingSubscriptionOrderInput
@@ -25,7 +28,19 @@ export async function createPendingSubscriptionOrder(
   const existing = await findOrderById(input.orderId);
   if (existing) return existing;
 
+  const plugin = getPlugin(input.gateway || "paypal", "payment");
+  const charge =
+    plugin && !plugin.builtIn && plugin.transfer
+      ? await resolvePluginCharge(
+          plugin,
+          await getPluginSettings(plugin, input.product.storeId, input.environment),
+          input.product,
+          input.amount,
+        )
+      : undefined;
+
   const order: Order = {
+    ...chargeFields(charge),
     id: input.orderId,
     userId: input.product.userId,
     storeId: input.product.storeId,

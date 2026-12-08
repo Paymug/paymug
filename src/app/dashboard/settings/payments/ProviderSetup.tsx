@@ -9,7 +9,6 @@ import { PluginSettingsForm } from "./PluginSettingsForm";
 import { PayPalConnectionCard } from "./PayPalConnectionCard";
 import { StripeConnectionCard } from "./StripeConnectionCard";
 import { PaymentSetupSection } from "./PaymentSetupSection";
-import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import { fetchPaymentProvider } from "./payment-provider.utils";
 
 export function ProviderSetup({ id, name }: ProviderSetupProps) {
@@ -71,11 +70,7 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
     hasSettings && plugin?.sandbox.missingSettings.length === 0;
   return (
     <>
-      <SectionHeader
-        eyebrow="Payment setup"
-        title={name}
-        description="Credentials come from environment variables and are never stored in the database."
-      />
+      <p className="py-6 text-sm text-[#74748f]">Credentials come from environment variables and are never stored in the database.</p>
 
       {error && (
         <div className="mb-4">
@@ -118,6 +113,7 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
             <PluginConnectionCard
               status={plugin.sandbox}
               setupSteps={plugin.setupSteps}
+              testPluginId={plugin.canTestWebhook ? plugin.id : undefined}
             />
           ) : null}
         </PaymentSetupSection>

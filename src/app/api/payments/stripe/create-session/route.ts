@@ -27,7 +27,7 @@ import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { createStripeCheckoutSession } from "@paymug/plugin-stripe/api";
 import { jsonError, uid } from "@/lib/utils";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import {
   formatCustomCheckoutAmount,
   resolveProductCheckoutPrice,
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
     );
     assertSeatAddOnOrder(seatAddOn, configuration, parsed.data.customerEmail);
     const checkoutPrice = configuration.price;
-    const store = await getStoreById(product.storeId, product.userId);
+    const store = await getStoreById(product.storeId, product.userId, product.environment);
     if (!store || !(await isCheckoutMethodAllowed(product, store, "stripe", request.headers))) {
       return jsonError("Stripe is not available for this purchase", 409);
     }
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
       product.environment
     );
     const cookieJar = await cookies();
-    const affiliateCookie = cookieJar.get("paymug_affiliate")?.value.split(":");
+    const affiliateCookie = cookieJar.get(affiliateCookieName(product.environment))?.value.split(":");
     const affiliateCode =
       affiliateCookieMatchesStore(
         affiliateCookie?.[0],

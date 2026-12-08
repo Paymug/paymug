@@ -20,9 +20,9 @@ export default async function EditProductPage({ params }: Props) {
 
   const product = await findProductById(id);
   if (!product || product.userId !== user.id) notFound();
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
+  const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (!store) notFound();
-  const categories = await listProductCategories(user.id, store.id);
+  const categories = await listProductCategories(user.id, store.id, user.environment);
 
   return (
     <div className={`${dashboardPageClass} !max-w-6xl`}>

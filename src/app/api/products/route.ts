@@ -127,6 +127,7 @@ export async function POST(req: Request) {
       !(await validateProductCategoryIds(
         user.id,
         user.activeStoreId,
+        user.environment,
         categoryIds,
       ))
     ) {
@@ -137,6 +138,7 @@ export async function POST(req: Request) {
     await validateGitHubProductRepository(
       user.id,
       user.activeStoreId,
+      user.environment,
       parsed.data.githubRepoOwner,
       parsed.data.githubRepoName
     );
@@ -201,7 +203,7 @@ export async function POST(req: Request) {
       extraSeatTiers,
       extraSeatLabel: parsed.data.extraSeatLabel,
     };
-    const store = await getStoreById(user.activeStoreId, user.id);
+    const store = await getStoreById(user.activeStoreId, user.id, user.environment);
     const product = await createProduct({
       id: uid(),
       userId: user.id,

@@ -26,6 +26,7 @@ import {
 import { getDb } from "@/db";
 import { campaignDeliveries } from "@/db/schema";
 import { uid } from "./utils";
+import { modePath } from "./store-mode.utils";
 
 export async function sendEmailCampaign(
   userId: string,
@@ -48,7 +49,7 @@ export async function sendEmailCampaign(
 
   const storeId = String(campaign.data.storeId || activeStoreId || "");
   const store = storeId
-    ? await getStoreById(storeId, userId)
+    ? await getStoreById(storeId, userId, campaign.environment)
     : undefined;
   if (store && !store.emailCampaignsEnabled) {
     throw new Error("Email campaigns are disabled for this store");
@@ -168,9 +169,9 @@ export async function sendEmailCampaignTest(
     throw new Error("Campaign not found");
   }
   const storeId = String(campaign.data.storeId || "");
-  const store = storeId ? await getStoreById(storeId, userId) : undefined;
+  const store = storeId ? await getStoreById(storeId, userId, campaign.environment) : undefined;
   const preferencesUrl = await getRuntimeAbsoluteUrl(
-    "/customer/account/email-preferences",
+    modePath(campaign.environment, "/customer/account/email-preferences"),
     requestUrl,
   );
   const receiverName = "Test recipient";

@@ -6,7 +6,7 @@ import {
 } from "@/lib/commerce-features";
 import { findProductById } from "@/lib/db";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import { jsonError } from "@/lib/utils";
 import { requireProFeature } from "@/lib/pro-feature-access";
 import { getProductPublicPath } from "@/lib/product-paths";
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (!product || product.status !== "published") {
     return jsonError("Product not available", 404);
   }
-  const store = await getStoreById(product.storeId, product.userId);
+  const store = await getStoreById(product.storeId, product.userId, product.environment);
   if (!store || !store.affiliatesEnabled) {
     return jsonError("Affiliates are not enabled for this store", 404);
   }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
 
   const response = NextResponse.json({ ok: true });
   const existingCookie = (await cookies())
-    .get("paymug_affiliate")
+    .get(affiliateCookieName(product.environment))
     ?.value.split(":");
   const hasAttributedAffiliate = affiliateCookieMatchesStore(
     existingCookie?.[0],
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     !hasAttributedAffiliate
   ) {
     response.cookies.set(
-      "paymug_affiliate",
+      affiliateCookieName(product.environment),
       `${product.storeId}:${ref}`,
       {
         httpOnly: true,

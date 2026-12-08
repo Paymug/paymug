@@ -77,7 +77,8 @@ export async function PATCH(
       currency: parsed.data.currency,
       transactionFeeType: parsed.data.transactionFeeType,
       transactionFeeValue: parsed.data.transactionFeeValue,
-    });
+    },
+      user.environment,);
     if (!store) return jsonError("Store not found", 404);
     return Response.json({ store });
   } catch (error) {

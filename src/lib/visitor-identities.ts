@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { analyticsVisitorIdentities } from "@/db/schema";
 import { uid } from "./utils";
@@ -17,6 +17,7 @@ function normalizeEmail(email: string): string {
 
 export async function linkVisitorIdentity(input: {
   storeId: string;
+  environment: "sandbox" | "live";
   visitorId: string;
   email: string;
 }): Promise<void> {
@@ -29,6 +30,7 @@ export async function linkVisitorIdentity(input: {
     .values({
       id: uid(),
       storeId: input.storeId,
+      environment: input.environment,
       visitorId: input.visitorId,
       email,
       linkedAt: now,
@@ -36,6 +38,7 @@ export async function linkVisitorIdentity(input: {
     .onConflictDoUpdate({
       target: [
         analyticsVisitorIdentities.storeId,
+        analyticsVisitorIdentities.environment,
         analyticsVisitorIdentities.visitorId,
       ],
       set: { email, linkedAt: now },
@@ -44,10 +47,14 @@ export async function linkVisitorIdentity(input: {
 
 export async function listVisitorIdentities(
   storeId: string,
+  environment: "sandbox" | "live",
 ): Promise<VisitorIdentity[]> {
   const db = await getDb();
   const rows = await db.query.analyticsVisitorIdentities.findMany({
-    where: eq(analyticsVisitorIdentities.storeId, storeId),
+    where: and(
+      eq(analyticsVisitorIdentities.storeId, storeId),
+      eq(analyticsVisitorIdentities.environment, environment),
+    ),
   });
   return rows.map((row) => ({
     storeId: row.storeId,

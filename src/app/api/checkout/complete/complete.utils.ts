@@ -2,7 +2,7 @@ import "server-only";
 
 import { effectiveProduct } from "@/lib/product-variants";
 import { cookies } from "next/headers";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import {
   completeCommerceFeatures,
   findAffiliateByCode,
@@ -63,7 +63,7 @@ export async function completeFreePurchase(
     product.environment
   );
   const cookieJar = await cookies();
-  const affiliateCookie = cookieJar.get("paymug_affiliate")?.value.split(":");
+  const affiliateCookie = cookieJar.get(affiliateCookieName(product.environment))?.value.split(":");
   const cookieAffiliateCode = affiliateCookieMatchesStore(
     affiliateCookie?.[0],
     product.userId,

@@ -138,6 +138,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       !(await validateProductCategoryIds(
         user.id,
         user.activeStoreId,
+        user.environment,
         categoryIds,
       ))
     ) {
@@ -282,6 +283,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
       await validateGitHubProductRepository(
         user.id,
         user.activeStoreId,
+        user.environment,
         parsed.data.githubRepoOwner,
         parsed.data.githubRepoName
       );

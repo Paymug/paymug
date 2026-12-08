@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PayPalMode } from "@/lib/types";
 import { slugify } from "@/lib/format";
 import { findProductCategoryBySlug } from "@/lib/product-categories";
 import { findStorePageBySlug } from "@/lib/store-pages";
@@ -15,6 +16,7 @@ export const productCategorySchema = z.object({
 export async function resolveProductCategorySlug(
   userId: string,
   storeId: string,
+  environment: PayPalMode,
   requestedSlug: string,
   currentCategoryId?: string,
 ): Promise<string> {
@@ -22,15 +24,14 @@ export async function resolveProductCategorySlug(
   if (!slug || isReservedStorefrontSlug(slug)) {
     throw new Error("Choose a different category slug");
   }
-  const [category, sandboxPage, livePage] = await Promise.all([
-    findProductCategoryBySlug(storeId, slug),
-    findStorePageBySlug(userId, storeId, "sandbox", slug),
-    findStorePageBySlug(userId, storeId, "live", slug),
+  const [category, page] = await Promise.all([
+    findProductCategoryBySlug(storeId, slug, environment),
+    findStorePageBySlug(userId, storeId, environment, slug),
   ]);
   if (category && category.id !== currentCategoryId) {
     throw new Error("This category URL is already in use");
   }
-  if (sandboxPage || livePage) {
+  if (page) {
     throw new Error("This URL is already used by a store page");
   }
   return slug;

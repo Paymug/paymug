@@ -9,6 +9,15 @@ import type {
   EmailSenderOptions,
   TransactionalEmailContent,
 } from "./transactional-email.types";
+import { modePath } from "./store-mode.utils";
+import { absoluteUrl } from "./utils";
+
+// Sandbox emails must link to the sandbox preference page.
+function inMode(body: string, sender?: EmailSenderOptions): string {
+  if (sender?.environment !== "sandbox") return body;
+  const path = "/customer/account/email-preferences";
+  return body.replaceAll(absoluteUrl(path), absoluteUrl(modePath("sandbox", path)));
+}
 
 export async function sendCloudflareEmailStrict(
   content: TransactionalEmailContent,
@@ -39,8 +48,8 @@ export async function sendCloudflareEmailStrict(
     ...(replyTo ? { replyTo } : {}),
     ...(content.headers ? { headers: content.headers } : {}),
     subject: content.subject,
-    html: content.html,
-    text: content.text,
+    html: inMode(content.html, sender),
+    text: inMode(content.text, sender),
   });
   return true;
 }

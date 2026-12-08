@@ -17,11 +17,21 @@ export default async function OrdersPage() {
     user.activeStoreId,
     user.environment
   );
-  const identities = user.environment === "live"
-    ? await listVisitorIdentities(user.activeStoreId)
-    : [];
-  const originVisitsByEmail = await listOriginVisitsByEmail(user.activeStoreId, identities);
-  const items = await buildDashboardOrderItems(user.id, orders, originVisitsByEmail);
+  const identities = await listVisitorIdentities(
+    user.activeStoreId,
+    user.environment,
+  );
+  const originVisitsByEmail = await listOriginVisitsByEmail(
+    user.activeStoreId,
+    user.environment,
+    identities,
+  );
+  const items = await buildDashboardOrderItems(
+    user.id,
+    user.environment,
+    orders,
+    originVisitsByEmail,
+  );
 
   return (
     <div className={dashboardPageClass}>

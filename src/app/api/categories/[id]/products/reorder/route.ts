@@ -16,7 +16,11 @@ export async function PATCH(
   if (!user) return jsonError("Unauthorized", 401);
   const { id } = await params;
   const category = await findProductCategory(id, user.id);
-  if (!category || category.storeId !== user.activeStoreId) {
+  if (
+    !category ||
+    category.storeId !== user.activeStoreId ||
+    category.environment !== user.environment
+  ) {
     return jsonError("Category not found", 404);
   }
   const parsed = reorderSchema.safeParse(await request.json());

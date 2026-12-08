@@ -1,4 +1,5 @@
 export interface CustomerAccount {
+  environment: "sandbox" | "live";
   id: string;
   email: string;
   name?: string;

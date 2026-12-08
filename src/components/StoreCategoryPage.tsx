@@ -26,7 +26,7 @@ export async function StoreCategoryPage({
     await Promise.all([
       findUserById(store.userId),
       getSessionUser(),
-      getPrimaryStore(),
+      getPrimaryStore(await getRequestMode()),
       hasProFeature("pages"),
       hasProFeature("affiliates"),
     ]);
@@ -60,7 +60,7 @@ export async function StoreCategoryPage({
     <div className="flex min-h-screen flex-col bg-white">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && !isTestMode}
+        enabled={store.analyticsEnabled}
       />
       {isTestMode && <StoreTestModeRibbon />}
       <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-12">
@@ -75,7 +75,7 @@ export async function StoreCategoryPage({
           {viewer?.id === seller.id && (
             <StorefrontNotifications
               userId={viewer.id}
-              environment={viewer.environment}
+              environment={environment}
               className="absolute right-0 top-1/2 -translate-y-1/2"
             />
           )}

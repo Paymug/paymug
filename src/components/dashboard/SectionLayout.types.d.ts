@@ -11,6 +11,8 @@ export interface SectionLayoutProps {
   label: string;
   /** Address of the General page. */
   generalHref: string;
+  /** Address of the Currency page, shown under General when given. */
+  currencyHref?: string;
   items: SectionMenuItem[];
   children: ReactNode;
 }

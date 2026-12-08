@@ -31,6 +31,7 @@ export function CustomSelect({
   menuFooter,
   searchable = false,
   searchPlaceholder = "Search…",
+  createOption,
   onOpenChange,
   variant = "field",
 }: CustomSelectProps) {
@@ -47,7 +48,12 @@ export function CustomSelect({
   );
   const selectedOption =
     options.find((option) => option.value === value) || options[0];
-  const filteredOptions = filterCustomSelectOptions(options, searchQuery);
+  const matches = filterCustomSelectOptions(options, searchQuery);
+  const created = createOption?.(searchQuery);
+  const filteredOptions =
+    created && !options.some((option) => option.value === created.value)
+      ? [...matches, created]
+      : matches;
 
   useEffect(() => {
     setActiveIndex(getCustomSelectOptionIndex(options, value));
@@ -81,6 +87,11 @@ export function CustomSelect({
       {label && (
         <label className={labelClass} htmlFor={inputId}>
           {label}
+          {required && (
+            <span aria-hidden className="ml-0.5 text-danger">
+              *
+            </span>
+          )}
         </label>
       )}
       {name && <input type="hidden" name={name} value={value} readOnly />}
@@ -135,7 +146,10 @@ export function CustomSelect({
             : "inline-flex max-w-full items-center gap-2 bg-transparent py-1 text-left outline-none"
         } cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${triggerClassName}`}
       >
-        <span className="truncate">{selectedOption?.label || "Select"}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {selectedOption?.icon}
+          <span className="truncate">{selectedOption?.label || "Select"}</span>
+        </span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}
           size={14}
@@ -212,7 +226,10 @@ export function CustomSelect({
                 <span className="grid w-4 shrink-0 place-items-center">
                   {selected && <HugeiconsIcon icon={Tick02Icon} size={14} aria-hidden strokeWidth={2} />}
                 </span>
-                <span className="">{option.label}</span>
+                <span className="flex items-center gap-2">
+                  {option.icon}
+                  {option.label}
+                </span>
               </button>
             );
           })}

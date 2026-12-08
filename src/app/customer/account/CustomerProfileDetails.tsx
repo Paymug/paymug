@@ -14,6 +14,7 @@ import type {
   CustomerProfileDetailsProps,
   CustomerProfileDetailsResponse,
 } from './CustomerProfileDetails.types';
+import { pagePath } from "@/lib/store-mode.utils";
 
 export function CustomerProfileDetails({
   customer,
@@ -51,7 +52,7 @@ export function CustomerProfileDetails({
     setSaving(true);
     setMessage(null);
     setError(null);
-    const response = await fetch('/api/customer/account', {
+    const response = await fetch(pagePath('/api/customer/account'), {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, avatarImageUrl }),

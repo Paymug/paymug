@@ -13,7 +13,7 @@ export default async function DashboardFeatureRoute({
   if (!featureConfig) notFound();
   const user = await getSessionUser();
   if (!user) notFound();
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (
     (featurePath[0] === "affiliates" && !store?.affiliatesEnabled) ||
     (featurePath[0] === "email" &&

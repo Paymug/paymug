@@ -30,7 +30,7 @@ function parseFeatureData(
   }
 }
 
-function mapFeatureRecord(
+export function mapFeatureRecord(
   row: typeof featureRecordsTable.$inferSelect
 ): FeatureRecord {
   return {
@@ -317,10 +317,16 @@ export async function deleteFeatureRecord(
   return deleted.length > 0;
 }
 
-export async function listApiKeys(userId: string): Promise<ApiKeyRecord[]> {
+export async function listApiKeys(
+  userId: string,
+  environment: "sandbox" | "live",
+): Promise<ApiKeyRecord[]> {
   const db = await getDb();
   const rows = await db.query.apiKeys.findMany({
-    where: eq(apiKeysTable.userId, userId),
+    where: and(
+      eq(apiKeysTable.userId, userId),
+      eq(apiKeysTable.environment, environment),
+    ),
     orderBy: [desc(apiKeysTable.createdAt)],
   });
   return rows.map(mapApiKey);
@@ -328,6 +334,7 @@ export async function listApiKeys(userId: string): Promise<ApiKeyRecord[]> {
 
 export async function insertApiKey(input: {
   userId: string;
+  environment: "sandbox" | "live";
   name: string;
   keyPrefix: string;
   keyHash: string;
@@ -339,6 +346,7 @@ export async function insertApiKey(input: {
   await db.insert(apiKeysTable).values({
     id,
     userId: input.userId,
+    environment: input.environment,
     name: input.name,
     keyPrefix: input.keyPrefix,
     keyHash: input.keyHash,
@@ -366,11 +374,15 @@ export async function revokeApiKey(
 }
 
 export async function findApiKeyByHash(
-  keyHash: string
+  keyHash: string,
+  environment: "sandbox" | "live",
 ): Promise<ApiKeyRecord | undefined> {
   const db = await getDb();
   const row = await db.query.apiKeys.findFirst({
-    where: eq(apiKeysTable.keyHash, keyHash),
+    where: and(
+      eq(apiKeysTable.keyHash, keyHash),
+      eq(apiKeysTable.environment, environment),
+    ),
   });
   if (!row || row.revokedAt) return undefined;
   if (row.expiresAt && new Date(row.expiresAt) <= new Date()) return undefined;

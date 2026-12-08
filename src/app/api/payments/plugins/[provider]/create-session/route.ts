@@ -20,13 +20,14 @@ import {
   missingPluginSettings,
 } from "@/lib/payment-plugins/settings";
 import { notifyInvoiceCreated } from "@/lib/notification-events";
+import { sendTransferPendingEmail } from "@/lib/transactional-emails";
 import { isSubscriptionProduct } from "@/lib/product-billing";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { jsonError, uid } from "@/lib/utils";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import {
   formatCustomCheckoutAmount,
   resolveProductCheckoutPrice,
@@ -36,6 +37,10 @@ import {
   checkoutCustomDataSchema,
 } from "@/lib/checkout-custom-data";
 import { assertSeatAddOnOrder, resolveCheckoutConfiguration, SeatAddOnError } from "@/lib/seat-addons";
+import {
+  chargeFields,
+  resolvePluginCharge,
+} from "@/lib/payment-plugins/charge";
 
 const schema = z.object({
   productId: z.string().min(1),
@@ -77,7 +82,7 @@ export async function POST(
     );
     assertSeatAddOnOrder(seatAddOn, configuration, parsed.data.customerEmail);
     const checkoutPrice = configuration.price;
-    const store = await getStoreById(product.storeId, product.userId);
+    const store = await getStoreById(product.storeId, product.userId, product.environment);
     if (!store || !(await isCheckoutMethodAllowed(product, store, provider, request.headers))) {
       return jsonError("This payment provider is not available for this purchase", 409);
     }
@@ -86,16 +91,9 @@ export async function POST(
       return jsonError("Seller has not configured this payment provider yet", 400);
     }
     const { plugin, context } = connection;
-    const settings = await getPluginSettings(plugin, product.storeId);
+    const settings = await getPluginSettings(plugin, product.storeId, product.environment);
     if (missingPluginSettings(plugin, settings).length) {
       return jsonError("Seller has not configured this payment provider yet", 400);
-    }
-    const currency = product.currency.toUpperCase();
-    if (plugin.currencies && !plugin.currencies.includes(currency)) {
-      return jsonError(
-        `${plugin.name} only supports ${plugin.currencies.join(", ")} products`,
-        400
-      );
     }
     const discount = await resolveDiscount(
       product.userId,
@@ -106,7 +104,7 @@ export async function POST(
       product.environment
     );
     const cookieJar = await cookies();
-    const affiliateCookie = cookieJar.get("paymug_affiliate")?.value.split(":");
+    const affiliateCookie = cookieJar.get(affiliateCookieName(product.environment))?.value.split(":");
     const affiliateCode =
       affiliateCookieMatchesStore(
         affiliateCookie?.[0],
@@ -129,13 +127,10 @@ export async function POST(
     if (pricing.total === 0) {
       return jsonError("This purchase is free and does not require payment", 400);
     }
-    const amountError =
-      plugin.checkAmount?.(pricing.total, currency) ||
-      plugin.transfer?.unavailable?.(settings, {
-        amount: pricing.total,
-        currency,
-      });
-    if (amountError) return jsonError(amountError, 400);
+    const charge = await resolvePluginCharge(plugin, settings, product, pricing.total);
+    if (!charge) {
+      return jsonError(`${plugin.name} cannot take this payment`, 400);
+    }
     if (parsed.data.marketingOptIn) {
       await subscribeCheckoutCustomer(
         product.userId,
@@ -160,6 +155,7 @@ export async function POST(
       githubRepoName: product.githubRepoName,
       amount: pricing.total,
       currency: product.currency,
+      ...chargeFields(charge),
       status: "pending",
       customerEmail: parsed.data.customerEmail,
       customerName: parsed.data.customerName,
@@ -202,8 +198,8 @@ export async function POST(
       ? await plugin.createCheckout(context, {
           orderId: order.id,
           productName: product.name,
-          amount: pricing.total,
-          currency: product.currency,
+          amount: charge.amount,
+          currency: charge.currency,
           customerEmail: parsed.data.customerEmail,
           customerName: parsed.data.customerName,
           successUrl,
@@ -212,6 +208,7 @@ export async function POST(
         })
       : { url: successUrl, fields: undefined };
     await notifyInvoiceCreated(order);
+    if (plugin.transfer) await sendTransferPendingEmail(order, request.url);
     return Response.json({
       orderId: order.id,
       checkoutUrl: session.url,

@@ -19,7 +19,7 @@ import { formatDateTimeInTimeZone } from "@/lib/timezone";
 export default async function AbandonmentPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
   const [responses, products] = await Promise.all([

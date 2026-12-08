@@ -6,7 +6,7 @@ import { AbandonedCheckoutAutomation } from "./AbandonedCheckoutAutomation";
 export default async function AutomationsPage() {
   const user = await getSessionUser();
   if (!user) return null;
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
   return (
     <div className={dashboardPageClass}>

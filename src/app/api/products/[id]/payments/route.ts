@@ -18,7 +18,7 @@ async function findOwnProduct(ctx: Ctx) {
   if (!user) return undefined;
   const product = await findProductById((await ctx.params).id);
   if (!product || product.userId !== user.id) return undefined;
-  const store = await getStoreById(product.storeId, user.id);
+  const store = await getStoreById(product.storeId, user.id, product.environment);
   return store ? { user, product, store } : undefined;
 }
 

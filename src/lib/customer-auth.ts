@@ -9,8 +9,14 @@ import type {
   CustomerAccount,
   PublicCustomer,
 } from "./customer-auth.types";
+import { getRequestMode } from "./request-mode";
 
-const customerCookieName = "paymug_customer_session";
+// Sandbox and live buyers sign in separately.
+async function getCustomerCookieName(): Promise<string> {
+  return (await getRequestMode()) === "sandbox"
+    ? "paymug_customer_session_sandbox"
+    : "paymug_customer_session";
+}
 
 async function getCustomerSessionSecret(): Promise<Uint8Array> {
   const secret = await getRequiredRuntimeEnvValue("AUTH_SECRET");
@@ -46,7 +52,7 @@ export async function setCustomerSession(
 ): Promise<void> {
   const cookieJar = await cookies();
   cookieJar.set(
-    customerCookieName,
+    await getCustomerCookieName(),
     await createCustomerSessionToken(customerId),
     {
       httpOnly: true,
@@ -60,12 +66,12 @@ export async function setCustomerSession(
 
 export async function clearCustomerSession(): Promise<void> {
   const cookieJar = await cookies();
-  cookieJar.delete(customerCookieName);
+  cookieJar.delete(await getCustomerCookieName());
 }
 
 export async function getCustomerSession(): Promise<PublicCustomer | null> {
   const cookieJar = await cookies();
-  const token = cookieJar.get(customerCookieName)?.value;
+  const token = cookieJar.get(await getCustomerCookieName())?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(
@@ -75,7 +81,8 @@ export async function getCustomerSession(): Promise<PublicCustomer | null> {
     );
     if (typeof payload.sub !== "string") return null;
     const customer = await findCustomerById(payload.sub);
-    return customer ? toPublicCustomer(customer) : null;
+    if (customer?.environment !== (await getRequestMode())) return null;
+    return toPublicCustomer(customer);
   } catch {
     return null;
   }

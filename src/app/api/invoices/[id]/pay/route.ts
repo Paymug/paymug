@@ -5,6 +5,8 @@ import { getInvoicePayPath, isInvoicePayable } from "@/lib/invoices";
 import { getStripeCredentials } from "@/lib/payment-credentials";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { retrieveStripeCheckoutSession } from "@paymug/plugin-stripe/api";
+import { modePath } from "@/lib/store-mode.utils";
+import { getRequestMode } from "@/lib/request-mode";
 
 /** Sends the customer to the gateway page that settles an unpaid invoice. */
 export async function GET(
@@ -12,7 +14,10 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const invoiceUrl = await getRuntimeAbsoluteUrl(`/invoices/${encodeURIComponent(id)}`, request.url);
+  const invoiceUrl = await getRuntimeAbsoluteUrl(
+    modePath(await getRequestMode(), `/invoices/${encodeURIComponent(id)}`),
+    request.url,
+  );
   const customer = await getCustomerSession();
   const order = await findOrderById(id);
   if (

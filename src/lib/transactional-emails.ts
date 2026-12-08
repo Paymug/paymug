@@ -3,6 +3,8 @@ import "server-only";
 import { findProductForOrder, findUserById } from "./db";
 import { getProductPublicPath } from "./product-paths";
 import { getStoreById } from "./stores";
+import type { Order, PayPalMode } from "./types";
+import { getOrderCharge } from "./currency.utils";
 import { getRuntimeAbsoluteUrl } from "./runtime-env";
 import {
   sendCloudflareEmail,
@@ -16,6 +18,7 @@ import {
   buildSubscriptionPaymentIssueEmail,
   buildSubscriptionRenewalEmail,
   buildSubscriptionStatusEmail,
+  buildTransferPendingEmail,
 } from "./transactional-email-templates";
 import type {
   EmailSenderOptions,
@@ -29,15 +32,17 @@ import type {
 
 async function getStoreEmailContext(
   userId: string,
-  storeId?: string
+  storeId?: string,
+  mode: PayPalMode = "live",
 ): Promise<{ name: string; logo?: string; sender: EmailSenderOptions }> {
   if (storeId) {
-    const store = await getStoreById(storeId, userId);
+    const store = await getStoreById(storeId, userId, mode);
     if (store) {
       return {
         name: store.name,
         logo: store.logoImageUrl,
         sender: {
+          environment: mode,
           name: store.name,
           replyTo: store.emailReplyTo || store.emailFrom,
         },
@@ -49,6 +54,7 @@ async function getStoreEmailContext(
   return {
     name: fallbackName,
     sender: {
+      environment: mode,
       name: fallbackName,
     },
   };
@@ -59,7 +65,8 @@ async function preparePurchaseConfirmationEmail(
 ) {
   const store = await getStoreEmailContext(
     input.order.userId,
-    input.order.storeId
+    input.order.storeId,
+    input.order.environment,
   );
   const receiptUrl = await getRuntimeAbsoluteUrl(
     `/checkout/success?orderId=${encodeURIComponent(input.order.id)}`,
@@ -94,7 +101,11 @@ export async function sendOrderPaymentFailedEmail(
   input: OrderPaymentFailedEmailInput
 ) {
   const [store, product] = await Promise.all([
-    getStoreEmailContext(input.order.userId, input.order.storeId),
+    getStoreEmailContext(
+      input.order.userId,
+      input.order.storeId,
+      input.order.environment,
+    ),
     findProductForOrder(input.order),
   ]);
   const retryUrl = await getRuntimeAbsoluteUrl(
@@ -124,7 +135,8 @@ export async function sendSubscriptionApprovalEmail(
   }
   const store = await getStoreEmailContext(
     input.subscription.userId,
-    String(input.subscription.data.storeId || "") || undefined
+    String(input.subscription.data.storeId || "") || undefined,
+    input.subscription.environment,
   );
   return sendCloudflareEmail(
     buildSubscriptionApprovalEmail(
@@ -141,7 +153,8 @@ export async function sendSubscriptionStatusEmail(
   if (!input.subscription.subtitle) return false;
   const store = await getStoreEmailContext(
     input.subscription.userId,
-    String(input.subscription.data.storeId || "") || undefined
+    String(input.subscription.data.storeId || "") || undefined,
+    input.subscription.environment,
   );
   return sendCloudflareEmail(
     buildSubscriptionStatusEmail(
@@ -161,7 +174,8 @@ export async function sendPayPalSubscriptionEventEmail({
   if (!subscription.subtitle) return false;
   const store = await getStoreEmailContext(
     subscription.userId,
-    String(subscription.data.storeId || "") || undefined
+    String(subscription.data.storeId || "") || undefined,
+    subscription.environment,
   );
 
   if (event.event_type === "PAYMENT.SALE.COMPLETED" && isNewPayment) {
@@ -234,8 +248,35 @@ export async function sendSetupTestEmail(userId: string, to: string) {
 export async function sendStoreEmail(
   userId: string,
   storeId: string,
+  mode: PayPalMode,
   build: (store: { name: string; logo?: string }) => TransactionalEmailContent,
 ): Promise<boolean> {
-  const store = await getStoreEmailContext(userId, storeId);
+  const store = await getStoreEmailContext(userId, storeId, mode);
   return sendCloudflareEmail(build({ name: store.name, logo: store.logo }), store.sender);
+}
+
+/**
+ * Link back to the transfer details, for a buyer who leaves before paying.
+ * Never throws: a failed email must not fail the checkout.
+ */
+export async function sendTransferPendingEmail(order: Order, requestUrl: string) {
+  try {
+    const payUrl = await getRuntimeAbsoluteUrl(
+      `/checkout/success?orderId=${encodeURIComponent(order.id)}`,
+      requestUrl
+    );
+    return await sendStoreEmail(order.userId, order.storeId, order.environment, (store) =>
+      buildTransferPendingEmail({
+        to: order.customerEmail,
+        storeName: store.name,
+        storeLogo: store.logo,
+        productName: order.productName,
+        ...getOrderCharge(order),
+        payUrl,
+      })
+    );
+  } catch (error) {
+    console.error("Transfer pending email failed", order.id, error);
+    return false;
+  }
 }

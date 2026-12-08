@@ -22,9 +22,9 @@ export default async function ScopedPublicStorePage({
   params,
 }: ScopedPublicStorePageProps) {
   const { slug, pageSlug } = await params;
-  const store = await getStoreBySlug(slug);
+  const store = await getStoreBySlug(slug, await getRequestMode());
   if (!store) notFound();
-  const category = await findProductCategoryBySlug(store.id, pageSlug);
+  const category = await findProductCategoryBySlug(store.id, pageSlug, store.environment);
   if (category) {
     return <StoreCategoryPage store={store} category={category} />;
   }
@@ -32,7 +32,7 @@ export default async function ScopedPublicStorePage({
   const [viewer, seller, primaryStore, affiliatesUnlocked] = await Promise.all([
     getSessionUser(),
     findUserById(store.userId),
-    getPrimaryStore(),
+    getPrimaryStore(await getRequestMode()),
     hasProFeature("affiliates"),
   ]);
   if (!seller) notFound();
@@ -57,7 +57,7 @@ export default async function ScopedPublicStorePage({
     <div className="flex min-h-screen flex-col bg-white">
       <VisitorAnalyticsTracker
         storeId={store.id}
-        enabled={store.analyticsEnabled && environment !== "sandbox"}
+        enabled={store.analyticsEnabled}
       />
       {environment === "sandbox" && <StoreTestModeRibbon />}
       <header className="mx-auto flex w-full max-w-5xl flex-col justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center">
@@ -83,7 +83,7 @@ export default async function ScopedPublicStorePage({
           {viewer?.id === store.userId && (
             <StorefrontNotifications
               userId={viewer.id}
-              environment={viewer.environment}
+              environment={environment}
             />
           )}
         </div>

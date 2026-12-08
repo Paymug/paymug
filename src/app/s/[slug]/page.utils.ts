@@ -13,10 +13,10 @@ export async function generateStorefrontMetadata({
   params,
 }: StorefrontPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const seller = await findUserByStoreSlug(slug);
+  const seller = await findUserByStoreSlug(slug, await getRequestMode());
   const [store, primaryStore] = await Promise.all([
-    seller ? getStoreById(seller.activeStoreId, seller.id) : undefined,
-    getPrimaryStore(),
+    seller ? getStoreById(seller.activeStoreId, seller.id, await getRequestMode()) : undefined,
+    getPrimaryStore(await getRequestMode()),
   ]);
   return buildStorefrontMetadata(
     slug,
@@ -30,14 +30,14 @@ export async function buildStorefrontMetadata(
   slug: string,
   canonicalPath: string,
 ): Promise<Metadata> {
-  const seller = await findUserByStoreSlug(slug);
+  const seller = await findUserByStoreSlug(slug, await getRequestMode());
   if (!seller) {
     return {
       title: "Store not found",
       robots: { index: false, follow: false },
     };
   }
-  const store = await getStoreById(seller.activeStoreId, seller.id);
+  const store = await getStoreById(seller.activeStoreId, seller.id, await getRequestMode());
   const storeName = store?.name || seller.storeName;
   const description =
     store?.description.trim() ||

@@ -7,9 +7,9 @@ type Ctx = { params: Promise<{ slug: string }> };
 
 export async function GET(_req: Request, ctx: Ctx) {
   const { slug } = await ctx.params;
-  const user = await findUserByStoreSlug(slug);
+  const user = await findUserByStoreSlug(slug, await getRequestMode());
   if (!user) return jsonError("Store not found", 404);
-  const store = await getStoreById(user.activeStoreId, user.id);
+  const store = await getStoreById(user.activeStoreId, user.id, await getRequestMode());
 
   const products = (await listProductsByUser(
     user.id,
@@ -34,11 +34,11 @@ export async function GET(_req: Request, ctx: Ctx) {
 
   return Response.json({
     store: {
-      name: user.storeName,
+      name: store?.name || user.storeName,
       slug: user.storeSlug,
       description: store?.description || "",
       logoImageUrl: store?.logoImageUrl,
-      coverImageUrl: user.storeCoverImageUrl,
+      coverImageUrl: store?.coverImageUrl,
     },
     products,
   });

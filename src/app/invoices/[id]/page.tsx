@@ -12,6 +12,7 @@ import { PrintButton } from "../PrintButton";
 import { CopyPayLinkButton } from "../CopyPayLinkButton";
 import { getRequestMode } from "@/lib/request-mode";
 import { modePath } from "@/lib/store-mode.utils";
+import { findOrderById } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Invoice",
@@ -38,21 +39,24 @@ export default async function InvoicePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  // Buyers sign in per mode, so open the invoice at the address of its mode.
+  const order = await findOrderById(id);
+  const mode = await getRequestMode();
+  if (order && order.environment !== mode) {
+    redirect(
+      modePath(order.environment, `/invoices/${encodeURIComponent(id)}`),
+    );
+  }
   const access = await getInvoiceAccess(id);
   if (!access) {
     const [user, customer] = await Promise.all([
       getSessionUser(),
       getCustomerSession(),
     ]);
-    if (!user && !customer) redirect("/customer/login");
+    if (!user && !customer) redirect(modePath(mode, "/customer/login"));
     notFound();
   }
   const { invoice, role, payable } = access;
-  if (invoice.environment !== (await getRequestMode())) {
-    redirect(
-      modePath(invoice.environment, `/invoices/${encodeURIComponent(id)}`),
-    );
-  }
   const money = (cents: number) => formatMoney(cents, invoice.currency);
   const optionalMoney = (cents?: number) =>
     cents === undefined ? "—" : money(cents);
@@ -71,7 +75,7 @@ export default async function InvoicePage({
           <div className="flex flex-wrap items-center gap-2">
             {payable && (
               <a
-                href={`/api/invoices/${encodeURIComponent(invoice.id)}/pay`}
+                href={modePath(invoice.environment, `/api/invoices/${encodeURIComponent(invoice.id)}/pay`)}
                 className="rounded-lg bg-[#ffd84d] px-4 py-2 text-sm font-semibold text-[#2a2a33] transition hover:bg-[#ffcf1f]"
               >
                 Pay {money(invoice.total)}
@@ -81,7 +85,7 @@ export default async function InvoicePage({
               <CopyPayLinkButton />
             )}
             <a
-              href={`/api/invoices/${encodeURIComponent(invoice.id)}/download`}
+              href={modePath(invoice.environment, `/api/invoices/${encodeURIComponent(invoice.id)}/download`)}
               className="rounded-lg border border-[#e0e0e8] bg-white px-4 py-2 text-sm font-semibold text-[#34343e] transition hover:bg-[#f7f7f8]"
             >
               Download

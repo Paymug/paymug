@@ -30,11 +30,14 @@ import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { createPendingSubscriptionOrder } from "@/lib/subscription-orders";
 import { getStoreById } from "@/lib/stores";
-import { affiliateCookieMatchesStore } from "@/lib/affiliate-settings.utils";
+import { affiliateCookieMatchesStore, affiliateCookieName } from "@/lib/affiliate-settings.utils";
 import { jsonError, uid } from "@/lib/utils";
 import { checkoutCustomDataSchema } from "@/lib/checkout-custom-data";
 import { resolveProductConfiguration } from "@/lib/product-configurations";
 import { seatAddOnCustomKey } from "@/lib/extra-seats";
+import { resolvePluginCharge } from "@/lib/payment-plugins/charge";
+import { startTransferTrial } from "@/lib/payment-plugins/transfer-subscription";
+import { sendTransferPendingEmail } from "@/lib/transactional-emails";
 
 const schema = z.object({
   productId: z.string().min(1),
@@ -97,7 +100,7 @@ export async function POST(
     );
     const checkoutPrice = configuration.price;
 
-    const store = await getStoreById(product.storeId, product.userId);
+    const store = await getStoreById(product.storeId, product.userId, product.environment);
     if (!store || !(await isCheckoutMethodAllowed(product, store, provider, req.headers))) {
       return jsonError("This payment provider is not available for this purchase", 409);
     }
@@ -110,10 +113,7 @@ export async function POST(
     if (!subscriptions && !transfer?.renewals) {
       return jsonError("This payment provider does not support subscriptions", 400);
     }
-    if (transfer && product.trialDays > 0) {
-      return jsonError("Free trials are not available with bank transfer", 400);
-    }
-    const settings = await getPluginSettings(connection.plugin, product.storeId);
+    const settings = await getPluginSettings(connection.plugin, product.storeId, product.environment);
     if (missingPluginSettings(connection.plugin, settings).length) {
       return jsonError("Seller has not configured this payment provider yet", 400);
     }
@@ -145,17 +145,21 @@ export async function POST(
       return jsonError("Subscription price must be greater than zero", 400);
     }
 
-    const currency = product.currency.toUpperCase();
-    const unavailable = [pricing.total, recurringTotal]
-      .map((amount) => transfer?.unavailable?.(settings, { amount, currency }))
-      .find(Boolean);
-    if (unavailable) return jsonError(unavailable, 400);
+    const charges = await Promise.all(
+      [pricing.total, recurringTotal].map((amount) =>
+        resolvePluginCharge(connection.plugin, settings, product, amount),
+      ),
+    );
+    // Hosted subscriptions bill in the product's currency only.
+    if (charges.some((charge) => !charge || (charge.converted && !transfer))) {
+      return jsonError("This payment provider cannot take this payment", 400);
+    }
     if (transfer && pricing.total <= 0) {
       return jsonError("The first payment must be greater than zero", 400);
     }
 
     const cookieJar = await cookies();
-    const affiliateCookie = cookieJar.get("paymug_affiliate")?.value.split(":");
+    const affiliateCookie = cookieJar.get(affiliateCookieName(product.environment))?.value.split(":");
     const cookieAffiliateCode =
       affiliateCookieMatchesStore(
         affiliateCookie?.[0],
@@ -261,7 +265,7 @@ export async function POST(
           fields: undefined,
         };
       }
-      await createPendingSubscriptionOrder({
+      const order = await createPendingSubscriptionOrder({
         orderId,
         product,
         productPrice: checkoutPrice,
@@ -276,6 +280,12 @@ export async function POST(
         environment: mode,
         gateway: provider,
       });
+      // A trial costs nothing now; reminders ask for payment as it ends.
+      if (transfer && product.trialDays > 0) {
+        await startTransferTrial(record, req.url);
+      } else if (transfer) {
+        await sendTransferPendingEmail(order, req.url);
+      }
       return Response.json({
         recordId: record.id,
         checkoutUrl: session.url,

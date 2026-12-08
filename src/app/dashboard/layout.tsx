@@ -16,7 +16,6 @@ import {
 import { getPayPalEnvironmentState } from "@/lib/paypal-environment";
 import { getRequestOrigin } from "@/lib/request-origin.utils";
 import { getSetupChecklist } from "@/lib/setup-checklist";
-import { reconcileExpiredGitHubLicenses } from "@/lib/github-access";
 import { getActiveStoreForUser, listStoresByUser } from "@/lib/stores";
 import { getAppLicenseStatus } from "@/lib/app-license";
 import { getTablePreferences } from "@/lib/table-preferences";
@@ -44,10 +43,9 @@ export default async function DashboardLayout({
   }
   const user = await getSessionUser();
   if (!user) redirect("/login");
-  const store = await getActiveStoreForUser(user.id, user.activeStoreId);
+  const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (!store) redirect("/setup/store");
-  const stores = await listStoresByUser(user.id);
-  await reconcileExpiredGitHubLicenses(user.id);
+  const stores = await listStoresByUser(user.id, user.environment);
   const requestOrigin = getRequestOrigin(await headers());
   const [
     environmentState,

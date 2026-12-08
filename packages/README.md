@@ -36,6 +36,7 @@ Add `transfer` instead of `createCheckout` when the buyer sends money by hand.
 - The app finds the order by that reference and marks it paid when the currency matches and the amount
   covers the total. A smaller amount leaves the order pending with a note. Other payments are ignored.
 - Sellers can also open a pending order in Orders and use **Mark as paid**.
+- Put webhook keys in `env.webhook`, not `env.required`, so bank details alone turn checkout on.
 
 Wise note: reading the statement needs an extra login check for accounts registered outside
 US, AU, NZ, SG, CA and MY, so automatic confirmation may not work there.

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { getCustomerSession } from "@/lib/customer-auth";
 import { getStoreById } from "@/lib/stores";
 import { linkVisitorIdentity } from "@/lib/visitor-identities";
+import { getRequestMode } from "@/lib/request-mode";
 
 const visitorIdentitySchema = z.object({
   storeId: z.string().min(1).max(100),
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
   );
   if (!parsed.success) return new Response(null, { status: 204 });
 
+  const mode = await getRequestMode();
   const customer = await getCustomerSession();
   const email = customer?.email ?? parsed.data.email?.trim().toLowerCase();
   if (!email) return new Response(null, { status: 204 });
@@ -40,10 +42,11 @@ export async function POST(request: Request) {
 
   await Promise.all(
     [...unique.values()].map(async (identity) => {
-      const store = await getStoreById(identity.storeId);
+      const store = await getStoreById(identity.storeId, undefined, mode);
       if (!store || !store.analyticsEnabled) return;
       await linkVisitorIdentity({
         storeId: identity.storeId,
+        environment: mode,
         visitorId: identity.visitorId,
         email,
       });

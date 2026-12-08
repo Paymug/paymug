@@ -33,7 +33,7 @@ export default async function GitHubSettingsPage({
     savedHostname,
     configuredAppUrl,
   ] = await Promise.all([
-      getGitHubConnection(user.id, user.activeStoreId),
+      getGitHubConnection(user.id, user.environment, user.activeStoreId),
       searchParams,
       headers(),
       getGitHubOAuthConfigStatus(),

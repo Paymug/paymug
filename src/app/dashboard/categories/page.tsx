@@ -8,7 +8,7 @@ export default async function CategoriesPage() {
   const user = await getSessionUser();
   if (!user) return null;
   const [categories, products] = await Promise.all([
-    listProductCategories(user.id, user.activeStoreId),
+    listProductCategories(user.id, user.activeStoreId, user.environment),
     listProductsByUser(user.id, user.activeStoreId, user.environment),
   ]);
   return (

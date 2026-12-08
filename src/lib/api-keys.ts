@@ -13,6 +13,7 @@ import type {
   ApiKeyRecord,
   CreatedApiKey,
 } from "./feature-records.types";
+import { getRequestMode } from "./request-mode";
 
 export function hashApiKey(secret: string): string {
   return createHash("sha256").update(secret).digest("hex");
@@ -20,6 +21,7 @@ export function hashApiKey(secret: string): string {
 
 export async function createApiKey(
   userId: string,
+  environment: "sandbox" | "live",
   name: string,
   scopes: readonly string[],
   expiresAt?: string
@@ -28,6 +30,7 @@ export async function createApiKey(
   const keyPrefix = `${secret.slice(0, 11)}…`;
   const record = await insertApiKey({
     userId,
+    environment,
     name,
     keyPrefix,
     keyHash: hashApiKey(secret),
@@ -45,7 +48,8 @@ export async function authenticateApiKey(
     ? authorization.slice(7).trim()
     : request.headers.get("x-api-key")?.trim();
   if (!secret) return undefined;
-  return findApiKeyByHash(hashApiKey(secret));
+  // A key only works on the addresses of the mode it was made in.
+  return findApiKeyByHash(hashApiKey(secret), await getRequestMode());
 }
 
 /**

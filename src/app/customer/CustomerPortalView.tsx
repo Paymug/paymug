@@ -20,11 +20,12 @@ import {
   formatCustomerPortalDateTime,
   getCustomerStatusClass,
 } from "./customer-portal.utils";
+import { modePath } from "@/lib/store-mode.utils";
 
 export function CustomerPortalView({
   customer,
   portal,
-  mode,
+  mode = "live",
 }: CustomerPortalViewProps) {
   const browserTimeZone = useBrowserTimeZone();
   const [selectedPurchase, setSelectedPurchase] =
@@ -44,7 +45,6 @@ export function CustomerPortalView({
       <CustomerPortalFrame
         customer={customer}
         title="Customer portal"
-        mode={mode}
         affiliateEnabled={portal.affiliatesEnabled}
         branding={portal.branding}
       >
@@ -232,20 +232,20 @@ export function CustomerPortalView({
                     <div className="flex items-center gap-2">
                       {invoice.payable && (
                         <a
-                          href={`/api/invoices/${encodeURIComponent(invoice.id)}/pay`}
+                          href={modePath(mode, `/api/invoices/${encodeURIComponent(invoice.id)}/pay`)}
                           className="rounded-lg bg-[#ffd84d] px-3 py-1.5 text-xs font-semibold text-[#2a2a33] transition hover:bg-[#ffcf1f]"
                         >
                           Pay now
                         </a>
                       )}
                       <a
-                        href={`/invoices/${encodeURIComponent(invoice.id)}`}
+                        href={modePath(mode, `/invoices/${encodeURIComponent(invoice.id)}`)}
                         className="rounded-lg border border-[#e0e0e8] px-3 py-1.5 text-xs font-semibold text-[#34343e] transition hover:bg-[#f7f7f8]"
                       >
                         View
                       </a>
                       <a
-                        href={`/api/invoices/${encodeURIComponent(invoice.id)}/download`}
+                        href={modePath(mode, `/api/invoices/${encodeURIComponent(invoice.id)}/download`)}
                         className="rounded-lg border border-[#e0e0e8] px-3 py-1.5 text-xs font-semibold text-[#34343e] transition hover:bg-[#f7f7f8]"
                       >
                         Download

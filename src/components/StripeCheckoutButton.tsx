@@ -8,6 +8,7 @@ import type { StripeCheckoutButtonProps } from "./StripeCheckoutButton.types";
 export function StripeCheckoutButton({
   disabled,
   label = "Pay securely with Stripe",
+  variant = "primary",
   ...details
 }: StripeCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
@@ -33,7 +34,12 @@ export function StripeCheckoutButton({
       {error && <Alert>{error}</Alert>}
       <Button
         type="button"
-        className="w-full bg-accent hover:bg-accent-hover"
+        variant={variant}
+        className={
+          variant === "outline"
+            ? "h-12 w-full !border !border-[#d6d6de] bg-white"
+            : "w-full"
+        }
         disabled={disabled || loading}
         onClick={checkout}
       >

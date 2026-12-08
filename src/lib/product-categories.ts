@@ -5,18 +5,20 @@ import { productCategories } from "@/db/schema";
 import { getDb } from "@/db";
 import { slugify } from "./format";
 import type { ProductCategoryInput } from "./product-categories.types";
-import type { ProductCategory } from "./types";
+import type { PayPalMode, ProductCategory } from "./types";
 import { uid } from "./utils";
 
 export async function listProductCategories(
   userId: string,
   storeId: string,
+  environment: PayPalMode,
 ): Promise<ProductCategory[]> {
   const db = await getDb();
   return db.query.productCategories.findMany({
     where: and(
       eq(productCategories.userId, userId),
       eq(productCategories.storeId, storeId),
+      eq(productCategories.environment, environment),
     ),
     orderBy: [
       asc(productCategories.sortOrder),
@@ -40,12 +42,14 @@ export async function findProductCategory(
 export async function findProductCategoryBySlug(
   storeId: string,
   slug: string,
+  environment: PayPalMode,
 ): Promise<ProductCategory | undefined> {
   const db = await getDb();
   return db.query.productCategories.findFirst({
     where: and(
       eq(productCategories.storeId, storeId),
       eq(productCategories.slug, slug),
+      eq(productCategories.environment, environment),
     ),
   });
 }
@@ -53,15 +57,21 @@ export async function findProductCategoryBySlug(
 export async function createProductCategory(
   userId: string,
   storeId: string,
+  environment: PayPalMode,
   input: ProductCategoryInput,
 ): Promise<ProductCategory> {
   const db = await getDb();
   const now = new Date().toISOString();
-  const existingCategories = await listProductCategories(userId, storeId);
+  const existingCategories = await listProductCategories(
+    userId,
+    storeId,
+    environment,
+  );
   const category: ProductCategory = {
     id: uid(),
     userId,
     storeId,
+    environment,
     name: input.name.trim(),
     slug: slugify(input.slug),
     description: input.description?.trim() || "",
@@ -79,9 +89,10 @@ export async function createProductCategory(
 export async function reorderProductCategories(
   userId: string,
   storeId: string,
+  environment: PayPalMode,
   categoryIds: string[],
 ): Promise<void> {
-  const categories = await listProductCategories(userId, storeId);
+  const categories = await listProductCategories(userId, storeId, environment);
   const expectedIds = new Set(categories.map((category) => category.id));
   if (
     categoryIds.length !== expectedIds.size ||
@@ -109,6 +120,7 @@ export async function reorderProductCategories(
 export async function validateProductCategoryIds(
   userId: string,
   storeId: string,
+  environment: PayPalMode,
   categoryIds: string[],
 ): Promise<boolean> {
   const uniqueIds = [...new Set(categoryIds)];
@@ -119,6 +131,7 @@ export async function validateProductCategoryIds(
     where: and(
       eq(productCategories.userId, userId),
       eq(productCategories.storeId, storeId),
+      eq(productCategories.environment, environment),
       inArray(productCategories.id, uniqueIds),
     ),
   });

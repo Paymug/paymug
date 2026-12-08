@@ -17,7 +17,8 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return jsonError("Invalid automation settings");
   const store = await updateStore(user.activeStoreId, user.id, {
     abandonedCheckoutRemindersEnabled: parsed.data.enabled,
-  });
+  },
+    user.environment,);
   if (!store) return jsonError("Store not found", 404);
   return Response.json({ enabled: store.abandonedCheckoutRemindersEnabled });
 }

@@ -188,6 +188,8 @@ export interface PaymentProviderDefinition {
   /** Lowercase letters, digits and dashes. Same as the folder `plugin-<id>`. */
   id: string;
   name: string;
+  /** What buyers see when `name` means nothing to them, e.g. "Bank transfer". */
+  checkoutName?: string;
   /** `required` enables checkout; `webhook` is also needed to receive events. */
   env: Record<
     PaymentMode,
@@ -222,6 +224,15 @@ export interface PaymentProviderDefinition {
     context: PaymentProviderContext,
     request: Request,
   ): Promise<PaymentWebhookEvent | PaymentWebhookEvent[] | null>;
+  /**
+   * Have the provider send its own signed test event to `webhookUrl` and say
+   * whether it was accepted. Only called in sandbox.
+   */
+  testWebhook?(
+    context: PaymentProviderContext,
+    settings: PluginSettings,
+    input: { webhookUrl: string },
+  ): Promise<{ ok: boolean; message: string }>;
   /** Leave out when the provider only takes one-time payments. */
   subscriptions?: SubscriptionSupport;
 }
