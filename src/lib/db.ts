@@ -1,4 +1,5 @@
 import "server-only";
+import { invoiceOrderCustomKey, isInvoiceOrder } from "./invoice-order.utils";
 import { randomUUID } from "crypto";
 import { and, asc, desc, eq, inArray, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -534,6 +535,8 @@ export async function getGitHubOAuthHostname(
 export async function findProductForOrder(
   order: Pick<Order, "productId" | "variantId" | "custom">,
 ): Promise<Product | undefined> {
+  // Paying an invoice delivers nothing.
+  if (order.custom[invoiceOrderCustomKey]) return undefined;
   const product = await findProductById(order.productId);
   return product ? productForOrder(product, order) : undefined;
 }
@@ -1183,9 +1186,16 @@ export async function updateOrder(
     })
     .where(eq(ordersTable.id, id));
   if (previous && !previous.paidAt && patch.status === "paid") {
-    await incrementProductPurchaseCount(previous.productId);
+    if (!isInvoiceOrder(previous)) {
+      await incrementProductPurchaseCount(previous.productId);
+    }
   }
   const updated = await findOrderById(id);
+  if (updated?.status === "paid" && patch.status === "paid") {
+    // Loaded here: the invoice code reads from this file too.
+    const { markInvoicePaidByOrder } = await import("./invoice-payment-status");
+    await markInvoicePaidByOrder(updated);
+  }
   await emitUpdatedOrderWebhook(previous, updated);
   return updated;
 }

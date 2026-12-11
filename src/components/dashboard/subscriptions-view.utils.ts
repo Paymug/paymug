@@ -1,6 +1,8 @@
 import { formatMoney } from "@/lib/format";
 import type { FeatureRecord } from "@/lib/feature-records.types";
 import type { ChartPoint } from "./charts.types";
+import { subscriptionEventsForDisplay } from "@/lib/subscription-events.utils";
+import type { SubscriptionEventType } from "@/lib/subscription-events.types";
 
 export type SubscriptionMetric = "total" | "new" | "active" | "churn";
 export type SubscriptionInterval = "daily" | "weekly" | "monthly";
@@ -97,6 +99,88 @@ export function getSubscriptionOrderLabel(record: FeatureRecord): string {
   const orderId = record.data.orderId;
   const source = typeof orderId === "string" && orderId ? orderId : record.id;
   return `#${source.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8).toUpperCase()}`;
+}
+
+export interface SubscriptionProviderInfo {
+  label: string;
+  /** The provider's own id for this subscription, when known. */
+  reference: string | null;
+  /** Page on the provider's site for this subscription, when one exists. */
+  url: string | null;
+  sandbox: boolean;
+}
+
+const pluginProviderLabels: Record<string, string> = {
+  paypal: "PayPal",
+  stripe: "Stripe",
+};
+
+function readText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/** Which payment provider holds this subscription, and where to open it. */
+export function getSubscriptionProviderInfo(
+  record: FeatureRecord
+): SubscriptionProviderInfo | null {
+  const data = record.data;
+  const sandbox = data.environment === "sandbox";
+  const paypalId = readText(data.paypalSubscriptionId);
+  if (paypalId) {
+    const host = sandbox ? "www.sandbox.paypal.com" : "www.paypal.com";
+    return {
+      label: "PayPal",
+      reference: paypalId,
+      url: `https://${host}/billing/subscriptions/${encodeURIComponent(paypalId)}`,
+      sandbox,
+    };
+  }
+  const stripeId = readText(data.stripeSubscriptionId);
+  if (stripeId) {
+    return {
+      label: "Stripe",
+      reference: stripeId,
+      url: `https://dashboard.stripe.com/${sandbox ? "test/" : ""}subscriptions/${encodeURIComponent(stripeId)}`,
+      sandbox,
+    };
+  }
+  const plugin = readText(data.pluginProvider);
+  if (plugin) {
+    return {
+      label:
+        pluginProviderLabels[plugin] ||
+        plugin.charAt(0).toUpperCase() + plugin.slice(1),
+      reference: readText(data.pluginSubscriptionRef),
+      url: null,
+      sandbox,
+    };
+  }
+  return null;
+}
+
+export const subscriptionEventTitles: Record<SubscriptionEventType, string> = {
+  started: "Subscription started",
+  trial_started: "Free trial started",
+  activated: "Subscription activated",
+  payment: "Payment received",
+  payment_failed: "Payment failed",
+  past_due: "Payment overdue",
+  paused: "Subscription paused",
+  resumed: "Subscription resumed",
+  suspended: "Subscription suspended",
+  cancel_scheduled: "Cancellation scheduled for period end",
+  cancelled: "Subscription cancelled",
+  expired: "Subscription expired",
+  status_changed: "Status changed",
+};
+
+/** Events saved on the record, newest first. */
+export function getSubscriptionTimeline(record: FeatureRecord) {
+  return subscriptionEventsForDisplay(record).map((event, index) => ({
+    ...event,
+    id: `${event.type}-${event.at}-${index}`,
+    title: subscriptionEventTitles[event.type],
+  }));
 }
 
 // ---------------------------------------------------------------- dates
@@ -328,4 +412,46 @@ export function buildSubscriptionsCsv(records: FeatureRecord[]): string {
     formatSubscriptionRevenue(record),
   ]);
   return [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\n");
+}
+
+const attemptStatuses = new Set(["approval_pending", "approval_cancelled"]);
+
+/**
+ * One row per purchase. Records with the same email and product merge only
+ * while they are unfinished attempts (checkout started, not approved). A real
+ * subscription closes the group, so buying the same product again, or a
+ * different product, gets its own row. `count` is how many were merged.
+ */
+export function groupSubscriptionRecords(
+  records: FeatureRecord[],
+): Array<{ record: FeatureRecord; count: number }> {
+  const byKey = new Map<string, FeatureRecord[]>();
+  for (const record of records) {
+    const email = (record.subtitle || "").trim().toLowerCase();
+    const key = email
+      ? `${email}|${record.title.trim().toLowerCase()}`
+      : `id:${record.id}`;
+    const list = byKey.get(key);
+    if (list) list.push(record);
+    else byKey.set(key, [record]);
+  }
+  const result: Array<{ record: FeatureRecord; count: number }> = [];
+  for (const list of byKey.values()) {
+    const sorted = [...list].sort((a, b) =>
+      a.createdAt.localeCompare(b.createdAt),
+    );
+    let attempts: FeatureRecord[] = [];
+    for (const record of sorted) {
+      if (attemptStatuses.has(record.status)) {
+        attempts.push(record);
+        continue;
+      }
+      result.push({ record, count: attempts.length + 1 });
+      attempts = [];
+    }
+    if (attempts.length) {
+      result.push({ record: attempts[attempts.length - 1], count: attempts.length });
+    }
+  }
+  return result;
 }

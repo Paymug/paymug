@@ -106,7 +106,7 @@ export async function customerHasPortalAccess(
 ): Promise<boolean> {
   const db = await getDb();
   const normalizedEmail = email.trim().toLowerCase();
-  const [order, subscription, subscriber] = await Promise.all([
+  const [order, subscription, subscriber, invoice] = await Promise.all([
     db.query.orders.findFirst({
       columns: { id: true },
       where: sql`lower(${orders.customerEmail}) = ${normalizedEmail} AND ${orders.environment} = ${environment} AND ${orders.status} IN ('paid', 'refunded')`,
@@ -119,8 +119,13 @@ export async function customerHasPortalAccess(
       columns: { id: true },
       where: sql`lower(${featureRecords.title}) = ${normalizedEmail} AND ${featureRecords.feature} = 'subscribers' AND ${featureRecords.environment} = ${environment}`,
     }),
+    // So someone who was only ever sent an invoice can sign in to pay it.
+    db.query.featureRecords.findFirst({
+      columns: { id: true },
+      where: sql`lower(${featureRecords.subtitle}) = ${normalizedEmail} AND ${featureRecords.feature} = 'invoices' AND ${featureRecords.environment} = ${environment}`,
+    }),
   ]);
-  return Boolean(order || subscription || subscriber);
+  return Boolean(order || subscription || subscriber || invoice);
 }
 
 export async function saveCustomerAccessToken(

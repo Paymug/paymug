@@ -10,6 +10,17 @@ import {
   parseExtraSeatCount,
   seatAddOnCustomKey,
 } from "./extra-seats";
+import { headers } from "next/headers";
+import {
+  getInvoicePaymentInstructions,
+  listInvoiceMethods,
+} from "./invoice-payments";
+import { getRequestOrigin } from "./request-origin.utils";
+import { getRuntimeAbsoluteUrl } from "./runtime-env";
+import { modePath } from "./store-mode.utils";
+import { invoiceOrderCustomKey } from "./invoice-order.utils";
+import { findManualInvoice } from "./manual-invoices";
+import type { ManualInvoice } from "./manual-invoices.types";
 import { resolveProductConfiguration } from "./product-configurations";
 import { formatMoney } from "./format";
 import { getStoreById } from "./stores";
@@ -140,6 +151,54 @@ async function buildInvoice(order: Order): Promise<Invoice> {
   };
 }
 
+async function buildFromManual(manual: ManualInvoice): Promise<Invoice> {
+  const store = await getStoreById(
+    manual.storeId,
+    undefined,
+    manual.environment,
+  ).catch(() => undefined);
+  return {
+    id: manual.id,
+    number: manual.number,
+    status: manual.status,
+    issuedAt: manual.createdAt,
+    paidAt: manual.paidAt,
+    storeName: store?.name || "Store",
+    storeLogoImageUrl: store?.logoImageUrl || undefined,
+    customerName:
+      manual.customerName || manual.customerEmail || "No customer yet",
+    customerEmail: manual.customerEmail,
+    items: manual.lines.map((line) => ({
+      ...line,
+      amount: line.quantity * line.unitAmount,
+    })),
+    currency: manual.currency,
+    subtotal: manual.total,
+    discountAmount: 0,
+    transactionFeeAmount: 0,
+    adjustmentAmount: 0,
+    total: manual.total,
+    gateway: "manual",
+    environment: manual.environment,
+    manual: true,
+  };
+}
+
+/** Who is looking: the merchant who owns it, its customer, or nobody. */
+export async function getInvoiceViewer(owner: {
+  userId: string;
+  customerEmail: string;
+}): Promise<InvoiceViewerRole | undefined> {
+  const user = await getSessionUser();
+  if (user && user.id === owner.userId) return "merchant";
+  const customer = await getCustomerSession();
+  return customer &&
+    customer.email.trim().toLowerCase() ===
+      owner.customerEmail.trim().toLowerCase()
+    ? "customer"
+    : undefined;
+}
+
 /**
  * Loads an invoice for the signed-in merchant who owns the order, or the
  * signed-in customer whose email matches it. Returns null otherwise.
@@ -148,30 +207,40 @@ export async function getInvoiceAccess(
   orderId: string,
 ): Promise<InvoiceAccess | null> {
   const order = await findOrderById(orderId);
-  if (!order) return null;
-  let role: InvoiceViewerRole | undefined;
-  const user = await getSessionUser();
-  if (user && user.id === order.userId) role = "merchant";
-  if (!role) {
-    const customer = await getCustomerSession();
-    if (
-      customer &&
-      customer.email.trim().toLowerCase() ===
-        order.customerEmail.trim().toLowerCase()
-    ) {
-      role = "customer";
-    }
-  }
+  const manual = order ? undefined : await findManualInvoice(orderId);
+  const owner = order || manual;
+  if (!owner) return null;
+  const role = await getInvoiceViewer(owner);
   if (!role) return null;
+  if (order) {
+    return {
+      invoice: await buildInvoice(order),
+      role,
+      payable: role === "customer" && isInvoicePayable(order.status),
+    };
+  }
+  const invoice = await buildFromManual(manual!);
+  const open = manual!.status !== "paid";
+  invoice.paymentInstructions = await getInvoicePaymentInstructions(
+    manual!,
+    await getRuntimeAbsoluteUrl(
+      modePath(manual!.environment, `/invoices/${manual!.id}`),
+      `${getRequestOrigin(await headers())}/`,
+    ),
+  );
+  const paymentMethods = open ? await listInvoiceMethods(manual!) : [];
   return {
-    invoice: await buildInvoice(order),
+    invoice,
     role,
-    payable: role === "customer" && isInvoicePayable(order.status),
+    payable: paymentMethods.length > 0 && Boolean(manual!.customerEmail),
+    paymentMethods,
   };
 }
 
 /** Where the customer should go to pay an unpaid invoice. */
 export async function getInvoicePayPath(order: Order): Promise<string | null> {
+  const manualId = order.custom[invoiceOrderCustomKey];
+  if (manualId) return modePath(order.environment, `/invoices/${manualId}`);
   const product = await findProductById(order.productId);
   if (!product) return null;
   const { getProductPublicPath } = await import("./product-paths");
@@ -219,7 +288,7 @@ h1{font-size:28px;margin:0}.muted{color:#7a7a8c}.top{display:flex;justify-conten
 .badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:600;text-transform:capitalize;background:#fef3c7;color:#92400e}
 .badge.paid{background:#d1fae5;color:#065f46}.badge.failed,.badge.refunded{background:#fee2e2;color:#991b1b}
 table{width:100%;border-collapse:collapse;margin-top:28px}th,td{text-align:left;padding:10px 0;border-bottom:1px solid #e8e8ee}
-td.r,th.r{text-align:right;padding-left:16px;white-space:nowrap}.total td{font-weight:700;font-size:16px;border-bottom:0}
+td.r,th.r{text-align:right;padding-left:16px;white-space:nowrap}.sum td:first-child{border-bottom:0}.total td{font-weight:700;font-size:16px;border-bottom:0}
 .meta{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:32px}
 </style></head><body>
 <div class="top"><div><h1>Invoice</h1><div class="muted">${escapeHtml(invoice.number)}</div></div>
@@ -228,9 +297,16 @@ td.r,th.r{text-align:right;padding-left:16px;white-space:nowrap}.total td{font-w
 <div><div class="muted">Issued</div>${date(invoice.issuedAt)}${invoice.paidAt ? `<div class="muted" style="margin-top:8px">Paid</div>${date(invoice.paidAt)}` : ""}</div></div>
 <table><thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr></thead><tbody>
 ${invoice.items.map((item) => `<tr><td>${escapeHtml(item.description)}</td><td class="r">${item.quantity}</td><td class="r">${optionalMoney(item.unitAmount)}</td><td class="r">${optionalMoney(item.amount)}</td></tr>`).join("\n")}
-${rows.map(([label, value]) => `<tr><td class="muted" colspan="3">${escapeHtml(label)}</td><td class="r">${escapeHtml(value)}</td></tr>`).join("\n")}
-<tr class="total"><td colspan="3">${invoice.status === "paid" ? "Total paid" : "Amount due"}</td><td class="r">${money(invoice.total)}</td></tr>
+${rows.map(([label, value]) => `<tr class="sum"><td colspan="2"></td><td class="muted r">${escapeHtml(label)}</td><td class="r">${escapeHtml(value)}</td></tr>`).join("\n")}
+<tr class="total"><td colspan="2"></td><td class="r">${invoice.status === "paid" ? "Total paid" : "Amount due"}</td><td class="r">${money(invoice.total)}</td></tr>
 </tbody></table>
+${
+  invoice.paymentInstructions
+    ? `<h3>${escapeHtml(invoice.paymentInstructions.title)}</h3>${invoice.paymentInstructions.rows
+        .map(([label, value]) => `<div><span class="muted">${escapeHtml(label)}:</span> ${escapeHtml(value)}</div>`)
+        .join("")}`
+    : ""
+}
 ${invoice.paymentReference ? `<p class="muted">Payment reference: ${escapeHtml(invoice.paymentReference)} (${escapeHtml(invoice.gateway)})</p>` : ""}
 </body></html>`;
 }

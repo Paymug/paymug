@@ -77,6 +77,29 @@ export async function getPluginStatus(
   };
 }
 
+/** Setup steps done out of all, over test and real payments together. */
+export async function getPluginProgress(
+  id: string,
+  storeId?: string,
+  type?: PluginType,
+) {
+  const plugin = getPlugin(id, type);
+  if (!plugin) return { done: 0, total: 0 };
+  const requiredSettings = (plugin.settings || []).filter(
+    (field) => field.required,
+  ).length;
+  let done = 0;
+  let total = 0;
+  for (const mode of ["sandbox", "live"] as const) {
+    const status = await getPluginStatus(plugin, mode, storeId);
+    const steps = status.requiredEnvVars.length + requiredSettings;
+    const missing = status.missingEnvVars.length + status.missingSettings.length;
+    total += steps;
+    done += Math.max(0, steps - missing);
+  }
+  return { done, total };
+}
+
 /** False when the plugin is not in this build or its setup is unfinished. */
 export async function isPluginReady(
   gateway: string,

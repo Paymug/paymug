@@ -1,3 +1,4 @@
+import { convertInvoice } from "@/lib/invoice-charge.utils";
 import { getInvoiceAccess, renderInvoiceHtml } from "@/lib/invoices";
 import { jsonError } from "@/lib/utils";
 
@@ -7,7 +8,11 @@ export async function GET(
 ) {
   const access = await getInvoiceAccess((await params).id);
   if (!access) return jsonError("Invoice not found", 404);
-  const { invoice } = access;
+  // In the currency its payment instructions ask for.
+  const invoice = convertInvoice(
+    access.invoice,
+    access.paymentMethods?.[0]?.charge,
+  );
   return new Response(renderInvoiceHtml(invoice), {
     headers: {
       "Content-Type": "text/html; charset=utf-8",

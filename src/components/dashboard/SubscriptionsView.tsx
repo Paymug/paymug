@@ -2,7 +2,10 @@
 
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  AlertCircleIcon,
   ArrowUpRight01Icon,
+  DollarCircleIcon,
+  Invoice01Icon,
   PlusSignIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
@@ -14,6 +17,8 @@ import { StatusMultiFilter } from "./StatusMultiFilter";
 import { AreaChart } from "@/components/dashboard/charts";
 import { useTimeZone } from "@/components/dashboard/TimeZoneProvider";
 import { getGravatarUrl } from "@/lib/customer-avatar";
+import { formatMoney } from "@/lib/format";
+import type { SubscriptionEventType } from "@/lib/subscription-events.types";
 import { RightDrawerModal } from "./RightDrawerModal";
 import { dashboardCardClass } from "./dashboard.styles";
 import {
@@ -38,9 +43,12 @@ import {
   formatSubscriptionRevenue,
   getSubscriptionCustomerName,
   getSubscriptionOrderLabel,
+  getSubscriptionProviderInfo,
   getSubscriptionRange,
   getSubscriptionStats,
   getSubscriptionStatusStyle,
+  getSubscriptionTimeline,
+  groupSubscriptionRecords,
   intervalOptions,
   rangePresetOptions,
   type SubscriptionInterval,
@@ -129,27 +137,27 @@ export function SubscriptionsView({
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return records
+    return groupSubscriptionRecords(records)
       .filter(
-        (record) =>
+        ({ record }) =>
           statuses.length === 0 ||
           statuses.includes(
             record.status === "approval_cancelled" ? "cancelled" : record.status,
           ),
       )
       .filter(
-        (record) =>
+        ({ record }) =>
           !needle ||
           [record.title, record.subtitle, getSubscriptionCustomerName(record)]
             .join(" ")
             .toLowerCase()
             .includes(needle),
       )
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt));
   }, [records, query, statuses]);
 
   function exportCsv() {
-    const blob = new Blob([buildSubscriptionsCsv(rows)], {
+    const blob = new Blob([buildSubscriptionsCsv(rows.map((row) => row.record))], {
       type: "text/csv;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
@@ -326,7 +334,7 @@ export function SubscriptionsView({
                 </td>
               </tr>
             ) : (
-              rows.map((record) => {
+              rows.map(({ record, count }) => {
                 const style = getSubscriptionStatusStyle(record.status);
                 const name = getSubscriptionCustomerName(record);
                 const email = record.subtitle || "";
@@ -375,6 +383,11 @@ export function SubscriptionsView({
                           >
                             {name || "—"}
                           </span>
+                          {count > 1 && (
+                            <span className="shrink-0 rounded-full bg-[#f1f1f5] px-1.5 text-xs text-[#6f6f84]">
+                              ×{count}
+                            </span>
+                          )}
                         </div>
                       </td>
                     )}
@@ -415,6 +428,33 @@ export function SubscriptionsView({
   );
 }
 
+type TimelineTone = {
+  Icon: typeof Invoice01Icon;
+  icon: string;
+  background: string;
+};
+const toneInfo: TimelineTone = { Icon: Invoice01Icon, icon: "text-violet-600", background: "bg-violet-50" };
+const tonePaid: TimelineTone = { Icon: DollarCircleIcon, icon: "text-emerald-600", background: "bg-emerald-50" };
+const toneBad: TimelineTone = { Icon: AlertCircleIcon, icon: "text-red-500", background: "bg-red-50" };
+const toneWarn: TimelineTone = { Icon: AlertCircleIcon, icon: "text-amber-600", background: "bg-amber-50" };
+const toneEnded: TimelineTone = { Icon: AlertCircleIcon, icon: "text-stone-600", background: "bg-stone-100" };
+
+const subscriptionTimelineTones: Record<SubscriptionEventType, TimelineTone> = {
+  started: toneInfo,
+  trial_started: toneInfo,
+  activated: toneInfo,
+  resumed: toneInfo,
+  status_changed: toneInfo,
+  payment: tonePaid,
+  payment_failed: toneBad,
+  past_due: toneBad,
+  paused: toneWarn,
+  suspended: toneWarn,
+  cancel_scheduled: toneWarn,
+  cancelled: toneEnded,
+  expired: toneEnded,
+};
+
 function SubscriptionDetailDrawer({
   record,
   onClose,
@@ -430,6 +470,8 @@ function SubscriptionDetailDrawer({
   const style = getSubscriptionStatusStyle(record.status);
   const name = getSubscriptionCustomerName(record);
   const email = record.subtitle || "";
+  const provider = getSubscriptionProviderInfo(record);
+  const timeline = getSubscriptionTimeline(record);
   return (
     <RightDrawerModal
       eyebrow="Subscription"
@@ -441,6 +483,17 @@ function SubscriptionDetailDrawer({
         <div className="flex items-center justify-between gap-3">
           <span className={`${badgeBaseClass} ${style.className}`}>{style.label}</span>
           <div className="flex gap-2">
+            {provider?.url && (
+              <a
+                href={provider.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#e0e0e8] px-3 py-1.5 text-xs font-semibold text-[#34343e] transition hover:bg-[#f7f7f8]"
+              >
+                View on {provider.label}
+                <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} aria-hidden />
+              </a>
+            )}
             <button
               type="button"
               onClick={() => onEdit(record)}
@@ -471,6 +524,23 @@ function SubscriptionDetailDrawer({
               <dt className="text-[#8b8ba3]">Product</dt>
               <dd className="min-w-0 truncate text-right font-medium">{record.title}</dd>
             </div>
+            {provider && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#8b8ba3]">Provider</dt>
+                <dd className="font-medium">
+                  {provider.label}
+                  {provider.sandbox ? " (sandbox)" : ""}
+                </dd>
+              </div>
+            )}
+            {provider?.reference && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#8b8ba3]">Provider ID</dt>
+                <dd className="min-w-0 truncate text-right font-medium tabular-nums">
+                  {provider.reference}
+                </dd>
+              </div>
+            )}
             <div className="flex justify-between gap-4">
               <dt className="text-[#8b8ba3]">Revenue</dt>
               <dd className="font-medium tabular-nums">
@@ -506,6 +576,53 @@ function SubscriptionDetailDrawer({
               <p className="mt-0.5 truncate text-sm text-[#8b8ba3]">{email}</p>
             </div>
           </div>
+        </section>
+
+        <section>
+          <h3 className="mb-3 text-sm font-semibold text-[#2a2a33]">Timeline</h3>
+          <ol>
+            {timeline.map((event, index) => {
+              const tone = subscriptionTimelineTones[event.type];
+              const isLast = index === timeline.length - 1;
+              return (
+                <li key={event.id} className="flex gap-3">
+                  <div className="flex flex-col items-center">
+                    <span
+                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${tone.background} ${tone.icon}`}
+                    >
+                      <HugeiconsIcon
+                        icon={tone.Icon}
+                        size={14}
+                        strokeWidth={2}
+                        aria-hidden
+                      />
+                    </span>
+                    {!isLast && (
+                      <span className="my-1 w-px flex-1 bg-[#e8e8ee]" aria-hidden />
+                    )}
+                  </div>
+                  <div className={`min-w-0 flex-1 ${isLast ? "" : "pb-4"}`}>
+                    <p className="text-sm font-medium">
+                      {event.title}
+                      {event.amount !== undefined && (
+                        <span className="ml-2 font-semibold tabular-nums">
+                          {formatMoney(event.amount, event.currency || "USD")}
+                        </span>
+                      )}
+                    </p>
+                    {event.detail && (
+                      <p className="mt-0.5 text-xs text-[#8b8ba3]">
+                        {event.detail}
+                      </p>
+                    )}
+                    <p className="mt-0.5 text-xs text-[#8b8ba3]">
+                      {formatOrderDateTime(event.at, timeZone)}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
         </section>
       </div>
     </RightDrawerModal>

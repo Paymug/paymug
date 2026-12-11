@@ -1,5 +1,6 @@
-import { MigrateSettings } from "./MigrateSettings";
+import { redirect } from "next/navigation";
 
-export default function MigratePage() {
-  return <MigrateSettings />;
+// Migrate now lives under Setup.
+export default function MigrateRedirect() {
+  redirect("/dashboard/setup/migrate");
 }

@@ -89,16 +89,6 @@ const createSchema = z.object({
   imageUrl: productImageUrlSchema.optional(),
 }).refine(
   (data) =>
-    data.status !== "published" ||
-    data.price > 0 ||
-    (data.billingType === "one_time" && data.customAmountEnabled),
-  {
-    message:
-      "Published products must have a price greater than 0 unless custom amounts are enabled",
-    path: ["price"],
-  }
-).refine(
-  (data) =>
     data.billingType !== "subscription" ||
     Boolean(data.intervalUnit),
   {

@@ -6,6 +6,7 @@ import { payPalButtonClass } from "./ui.styles";
 import {
   captureCheckoutPayPalOrder,
   createCheckoutPayPalOrder,
+  loadPayPalCardFields,
   loadPayPalSdk,
 } from "./paypal-buttons.utils";
 
@@ -160,14 +161,15 @@ export function PayPalButtons({
         if (!cancelled) setLoading(false);
 
         if (
-          typeof paypal.CardFields === "function" &&
           cardNameRef.current &&
           cardNumberRef.current &&
           cardExpiryRef.current &&
           cardCvvRef.current
         ) {
           try {
-            const instance = paypal.CardFields({
+            const cards = await loadPayPalCardFields(clientId, currency);
+            if (cancelled) return;
+            const instance = cards.CardFields!({
               style: {
                 input: {
                   "font-size": "14px",
@@ -319,7 +321,12 @@ export function PayPalButtons({
       </div>
       <div
         ref={containerRef}
-        className={loading ? "hidden" : `min-h-[48px] ${collapseCard ? "order-1" : ""}`}
+        // Never `hidden` while loading: PayPal can stall rendering into a display:none box.
+        className={
+          loading
+            ? "h-0 overflow-hidden"
+            : `min-h-[48px] ${collapseCard ? "order-1" : ""}`
+        }
       />
     </div>
   );

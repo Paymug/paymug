@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { returnUrlCustomKey } from "./return-url";
 import type {
   CheckoutCustomData,
   CheckoutSearchParams,
@@ -37,18 +36,6 @@ export function parseCheckoutCustomData(
     if (value === undefined) continue;
     custom[match[1]] = value.slice(0, 1_000);
     if (Object.keys(custom).length >= 50) break;
-  }
-  // `?[return_url]=` is shorthand for `?[custom][return_url]=`.
-  const rawReturnUrl = searchParams["[return_url]"];
-  const returnUrl = Array.isArray(rawReturnUrl)
-    ? rawReturnUrl.at(-1)
-    : rawReturnUrl;
-  if (
-    returnUrl &&
-    !custom[returnUrlCustomKey] &&
-    Object.keys(custom).length < 50
-  ) {
-    custom[returnUrlCustomKey] = returnUrl.slice(0, 1_000);
   }
   const parsed = checkoutCustomDataSchema.safeParse(custom);
   return parsed.success ? parsed.data : {};

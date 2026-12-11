@@ -13,6 +13,7 @@ import { RightDrawerModal } from "./RightDrawerModal";
 import { FeatureImportButton } from "./FeatureImportButton";
 import { FeatureRecordForm } from "./FeatureRecordForm";
 import { EnvironmentCopyMenu } from "./EnvironmentCopyMenu";
+import { DiscountsTable } from "./DiscountsTable";
 import { SubscriptionsView } from "./SubscriptionsView";
 import { useRowSelection } from "./use-row-selection";
 import {
@@ -221,6 +222,37 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
     }
   }
 
+  async function duplicateDiscount(record: FeatureRecord) {
+    setSaving(true);
+    setError(null);
+    try {
+      const { usageCount: _usageCount, ...data } = record.data;
+      const response = await fetch("/api/features/discounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `${record.title}-COPY`,
+          subtitle: `${record.subtitle || record.title} (Copy)`,
+          status: record.status,
+          data,
+        }),
+      });
+      const result = (await response.json()) as FeatureRecordsResponse;
+      if (!response.ok) {
+        throw new Error(result.error || "Could not duplicate discount");
+      }
+      await load();
+    } catch (duplicateError) {
+      setError(
+        duplicateError instanceof Error
+          ? duplicateError.message
+          : "Could not duplicate discount"
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function removeRecord(record: FeatureRecord) {
     if (!confirm(`Delete “${record.title}”?`)) return;
     setError(null);
@@ -361,6 +393,15 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
               </p>
             </div>
           </div>
+        ) : feature.key === "discounts" ? (
+          <DiscountsTable
+            records={records}
+            busy={saving}
+            onEdit={startEdit}
+            onToggleStatus={(record) => void toggleDiscountStatus(record)}
+            onDuplicate={(record) => void duplicateDiscount(record)}
+            onDelete={(record) => void removeRecord(record)}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table

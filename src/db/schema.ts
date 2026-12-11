@@ -103,7 +103,7 @@ export const stores = sqliteTable(
       .default(false),
     abandonmentQuestion: text("abandonment_question"),
     abandonmentOptions: text("abandonment_options").notNull().default("[]"),
-    /** JSON array of host patterns a per-checkout return URL may use. */
+    /** Unused: per-checkout return URLs were removed. Kept to avoid a migration. */
     allowedRedirectDomains: text("allowed_redirect_domains")
       .notNull()
       .default("[]"),

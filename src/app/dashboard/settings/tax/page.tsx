@@ -1,5 +1,6 @@
-import { TaxSettings } from "./TaxSettings";
+import { redirect } from "next/navigation";
 
+// Tax now lives under Payments, per provider.
 export default function TaxPage() {
-  return <TaxSettings />;
+  redirect("/dashboard/settings/payments/tax/stripe");
 }

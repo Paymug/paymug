@@ -29,6 +29,7 @@ export function CustomSelect({
   triggerClassName = "",
   menuClassName = "",
   menuFooter,
+  triggerPrefix,
   searchable = false,
   searchPlaceholder = "Search…",
   createOption,
@@ -148,7 +149,10 @@ export function CustomSelect({
       >
         <span className="flex min-w-0 items-center gap-2">
           {selectedOption?.icon}
-          <span className="truncate">{selectedOption?.label || "Select"}</span>
+          <span className="truncate">
+            {triggerPrefix}
+            {selectedOption?.label || "Select"}
+          </span>
         </span>
         <HugeiconsIcon
           icon={ArrowDown01Icon}

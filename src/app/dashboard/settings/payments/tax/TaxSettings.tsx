@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Spinner } from "@/components/ui";
-import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import type { TaxSettingsResponse } from "./page.types";
 
 export function TaxSettings() {
@@ -63,9 +62,9 @@ export function TaxSettings() {
   const configured = Boolean(data?.stripeConfigured);
 
   return (
-    <div className={`${dashboardPageClass} !max-w-xl pb-12`}>
+    <>
       <h1 className="sr-only">Tax</h1>
-      <p className="mx-auto max-w-2xl py-6 text-center text-sm leading-relaxed text-[#74748f]">
+      <p className="py-6 text-sm leading-relaxed text-[#74748f]">
           Automatically calculate and collect sales tax, VAT and GST at Stripe
           Checkout.
         </p>
@@ -79,8 +78,8 @@ export function TaxSettings() {
       {!configured ? (
         <Alert>
           Stripe Tax needs Stripe. Add your Stripe secret key in{" "}
-          <Link href="/dashboard/settings/payments" className="underline">
-            Payments
+          <Link href="/dashboard/settings/payments/stripe" className="underline">
+            Stripe settings
           </Link>{" "}
           to enable it.
         </Alert>
@@ -156,6 +155,6 @@ export function TaxSettings() {
           )}
         </section>
       )}
-    </div>
+    </>
   );
 }

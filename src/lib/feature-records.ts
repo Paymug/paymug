@@ -12,8 +12,10 @@ import type {
   DashboardFeatureKey,
   FeatureRecord,
   FeatureRecordInput,
+  FeatureRecordValue,
 } from "./feature-records.types";
 import { uid } from "./utils";
+import { nextSubscriptionEvents } from "./subscription-events.utils";
 import { parseApiKeyScopes } from "./api-key-scopes";
 import {
   emitCreatedFeatureWebhook,
@@ -276,6 +278,26 @@ export async function updateFeatureRecord(
 ): Promise<FeatureRecord | undefined> {
   const db = await getDb();
   const previous = await findFeatureRecord(id, userId);
+  let nextData = input.data;
+  if (
+    previous?.feature === "subscriptions" &&
+    (input.status !== undefined || input.data !== undefined)
+  ) {
+    // The saved event list is read fresh here, so a caller that holds an
+    // older copy of the record cannot wipe it out.
+    const events = nextSubscriptionEvents({
+      previous,
+      nextStatus: input.status ?? previous.status,
+      nextData: input.data ?? previous.data,
+      now: new Date().toISOString(),
+    });
+    if (events) {
+      nextData = {
+        ...(input.data ?? previous.data),
+        events: events as unknown as FeatureRecordValue[],
+      };
+    }
+  }
   await db
     .update(featureRecordsTable)
     .set({
@@ -284,9 +306,7 @@ export async function updateFeatureRecord(
         ? { subtitle: input.subtitle.trim() || null }
         : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.data !== undefined
-        ? { data: JSON.stringify(input.data) }
-        : {}),
+      ...(nextData !== undefined ? { data: JSON.stringify(nextData) } : {}),
       updatedAt: new Date().toISOString(),
     })
     .where(

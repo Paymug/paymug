@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, Input, Spinner } from "@/components/ui";
-import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import {
   migrationSources,
   type MigrationSourceId,
@@ -185,9 +184,9 @@ export function MigrateSettings() {
   const finished = job && job.status !== "running" && job.status !== "pending";
 
   return (
-    <div className={`${dashboardPageClass} !max-w-3xl pb-12`}>
+    <>
       <h1 className="sr-only">Migrate</h1>
-      <p className="mx-auto max-w-2xl py-6 text-center text-sm leading-relaxed text-[#74748f]">
+      <p className="py-6 text-sm leading-relaxed text-[#74748f]">
           Free for everyone. Import your catalog, files, customers, orders,
           license keys, discounts and subscriptions in one run.
         </p>
@@ -434,8 +433,8 @@ export function MigrateSettings() {
               <li>Switch webhooks to Paymug in Settings, Webhooks.</li>
               <li>
                 Paymug is not a merchant of record, so tax is yours to collect and remit. Review{" "}
-                <Link href="/dashboard/settings/tax" className="underline">
-                  Settings, Tax
+                <Link href="/dashboard/settings/payments/tax/stripe" className="underline">
+                  Payments, Tax
                 </Link>
                 .
               </li>
@@ -443,6 +442,6 @@ export function MigrateSettings() {
           </section>
         </>
       )}
-    </div>
+    </>
   );
 }

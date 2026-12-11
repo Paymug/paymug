@@ -23,6 +23,8 @@ export interface CustomSelectProps {
   triggerClassName?: string;
   menuClassName?: string;
   menuFooter?: ReactNode;
+  /** Shown before the selected label on the button only. */
+  triggerPrefix?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
   /** Offers an extra option made from the search text. */

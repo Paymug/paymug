@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isInvoiceOrder } from "./invoice-order.utils";
 import { listCheckoutMethods } from "./payment-methods";
 import { desc, sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -84,7 +85,9 @@ export async function getCustomerPortalData(
   >();
   await Promise.all(
     orderRows.map(async (order) => {
-      const product = productsById.get(order.productId);
+      const product = isInvoiceOrder(order)
+        ? undefined
+        : productsById.get(order.productId);
       const store = order.storeId ? storesById.get(order.storeId) : undefined;
       if (!product?.extraSeatsEnabled || !store) return;
       const methods = await listCheckoutMethods(
@@ -109,7 +112,9 @@ export async function getCustomerPortalData(
   );
   const purchases = orderRows.map((order): CustomerPortalPurchase => {
       const orderProductFiles = parseProductFiles(order.productFiles);
-      const product = productsById.get(order.productId);
+      const product = isInvoiceOrder(order)
+        ? undefined
+        : productsById.get(order.productId);
       const store = order.storeId ? storesById.get(order.storeId) : undefined;
       const license = licenses.find(
         (candidate) =>

@@ -111,7 +111,7 @@ export async function sendOrderPaymentFailedEmail(
   const retryUrl = await getRuntimeAbsoluteUrl(
     product
       ? getProductPublicPath(product)
-      : `/buy/${encodeURIComponent(input.order.productId)}`,
+      : `/p/${encodeURIComponent(input.order.productId)}`,
     input.requestUrl
   );
   return sendCloudflareEmail(

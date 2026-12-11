@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 
 interface DashboardShellContextValue {
   collapsed: boolean;
@@ -31,6 +32,16 @@ export function DashboardShell({
   children: ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
+  // The invoice editor takes the whole screen.
+  const fullScreen = /^\/dashboard\/invoices\/[^/]+$/.test(usePathname());
+
+  if (fullScreen) {
+    return (
+      <div className="min-h-dvh bg-[#f7f7f8] text-[#333] [&>main]:p-0 [--background:#fff] [--border:#e8e8ee] [--card:#fff] [--foreground:#27272f] [--muted:#85859d]">
+        {children}
+      </div>
+    );
+  }
 
   return (
     <DashboardShellContext.Provider

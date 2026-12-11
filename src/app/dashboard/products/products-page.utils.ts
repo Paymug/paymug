@@ -48,7 +48,9 @@ export function buildProductPerformance(input: {
   for (const product of input.products) {
     for (const identifier of [product.id, product.slug]) {
       if (!identifier) continue;
-      pathToProductId.set(`/buy/${identifier}`.toLowerCase(), product.id);
+      for (const prefix of ["/p", "/buy"]) {
+        pathToProductId.set(`${prefix}/${identifier}`.toLowerCase(), product.id);
+      }
     }
   }
   for (const event of input.events) {

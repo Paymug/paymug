@@ -313,16 +313,8 @@ export function ProductForm({
     setSaving(true);
 
     const priceCents = Math.round(parseFloat(price) * 100);
-    if (
-      !Number.isFinite(priceCents) ||
-      priceCents < 0 ||
-      (priceCents === 0 && !customAmountEnabled)
-    ) {
-      setError(
-        customAmountEnabled
-          ? "Enter a valid price of 0 or more"
-          : "Enter a valid price greater than 0",
-      );
+    if (!Number.isFinite(priceCents) || priceCents < 0) {
+      setError("Enter a valid price of 0 or more");
       setSaving(false);
       return;
     }
@@ -376,7 +368,7 @@ export function ProductForm({
           <Link
             href={modePath(
               product?.environment ?? "live",
-              `/buy/${productPublicIdentifier}${
+              `/p/${productPublicIdentifier}${
                 status === "published" && product?.environment === "live"
                   ? ""
                   : "?preview"
@@ -519,7 +511,7 @@ export function ProductForm({
             maxLength={100}
           />
           <p className="mt-1.5 text-xs text-muted">
-            /buy/{slug.trim() || productId || "product-id"}
+            /p/{slug.trim() || productId || "product-id"}
           </p>
         </div>
 
@@ -709,7 +701,7 @@ export function ProductForm({
 
         <FormSwitch
           label="Auto-redirect after purchase"
-          description="Send the buyer to the redirect URL (or to ?[return_url]= on an allowed domain) a few seconds after payment."
+          description="Send the buyer to the redirect URL a few seconds after payment."
           checked={autoRedirect}
           onToggle={(checked) => {
             setAutoRedirect(checked);

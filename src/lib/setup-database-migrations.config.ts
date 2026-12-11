@@ -311,5 +311,52 @@ export const runtimeDatabaseMigrations: RuntimeDatabaseMigration[] = [
       "ALTER TABLE `stores` ADD `allowed_redirect_domains` text DEFAULT '[]' NOT NULL;",
       "ALTER TABLE `products` ADD `auto_redirect` integer DEFAULT true NOT NULL;"
     ]
+  },
+  {
+    "name": "0038_paypal_plans.sql",
+    "statements": [
+      "CREATE TABLE `paypal_plans` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`environment` text NOT NULL,\n\t`client_id` text NOT NULL,\n\t`signature` text NOT NULL,\n\t`paypal_product_id` text NOT NULL,\n\t`paypal_plan_id` text NOT NULL,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `paypal_plans_terms_idx` ON `paypal_plans` (`user_id`,`environment`,`client_id`,`signature`);"
+    ]
+  },
+  {
+    "name": "0039_category_environment.sql",
+    "statements": [
+      "ALTER TABLE `product_categories` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "DROP INDEX `product_categories_store_slug_idx`;",
+      "CREATE UNIQUE INDEX `product_categories_store_slug_idx` ON `product_categories` (`store_id`,`environment`,`slug`);",
+      "INSERT INTO `product_categories` (`id`,`user_id`,`store_id`,`environment`,`name`,`slug`,`description`,`sort_order`,`visible_on_storefront`,`created_at`,`updated_at`)\nSELECT 'sandbox-' || `id`,`user_id`,`store_id`,'sandbox',`name`,`slug`,`description`,`sort_order`,`visible_on_storefront`,`created_at`,`updated_at`\nFROM `product_categories` WHERE `environment` = 'live';",
+      "UPDATE `product_category_products` SET `category_id` = 'sandbox-' || `category_id`\nWHERE `product_id` IN (SELECT `id` FROM `products` WHERE `environment` = 'sandbox');",
+      "UPDATE `products` SET `category_id` = 'sandbox-' || `category_id`\nWHERE `environment` = 'sandbox' AND `category_id` IS NOT NULL;"
+    ]
+  },
+  {
+    "name": "0040_separate_sandbox_data.sql",
+    "statements": [
+      "ALTER TABLE `api_keys` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "ALTER TABLE `visitor_events` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "ALTER TABLE `analytics_visitor_identities` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "DROP INDEX `analytics_visitor_identities_store_visitor_idx`;",
+      "CREATE UNIQUE INDEX `analytics_visitor_identities_store_visitor_idx` ON `analytics_visitor_identities` (`store_id`,`environment`,`visitor_id`);",
+      "ALTER TABLE `customer_accounts` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "DROP INDEX `customer_accounts_email_unique`;",
+      "CREATE UNIQUE INDEX `customer_accounts_email_environment_unique` ON `customer_accounts` (`email`,`environment`);",
+      "INSERT INTO `customer_accounts` (`id`,`environment`,`email`,`name`,`avatar_image_url`,`password_hash`,`created_at`,`updated_at`)\nSELECT 'sandbox-' || `id`,'sandbox',`email`,`name`,`avatar_image_url`,`password_hash`,`created_at`,`updated_at`\nFROM `customer_accounts` WHERE `environment` = 'live';",
+      "ALTER TABLE `customer_email_preferences` ADD `environment` text DEFAULT 'live' NOT NULL;",
+      "DROP INDEX `customer_email_preferences_store_email_unique`;",
+      "CREATE UNIQUE INDEX `customer_email_preferences_store_email_unique` ON `customer_email_preferences` (`store_id`,`environment`,`email`);",
+      "INSERT INTO `customer_email_preferences` (`id`,`environment`,`store_id`,`email`,`marketing_enabled`,`product_updates_enabled`,`affiliate_updates_enabled`,`created_at`,`updated_at`)\nSELECT 'sandbox-' || `id`,'sandbox',`store_id`,`email`,`marketing_enabled`,`product_updates_enabled`,`affiliate_updates_enabled`,`created_at`,`updated_at`\nFROM `customer_email_preferences` WHERE `environment` = 'live';",
+      "CREATE TABLE `github_connections_next` (\n\t`user_id` text NOT NULL,\n\t`environment` text DEFAULT 'live' NOT NULL,\n\t`github_user_id` text NOT NULL,\n\t`login` text NOT NULL,\n\t`access_token_encrypted` text NOT NULL,\n\t`scopes` text DEFAULT '' NOT NULL,\n\t`connected_at` text NOT NULL,\n\tPRIMARY KEY(`user_id`, `environment`),\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "INSERT INTO `github_connections_next` (`user_id`,`environment`,`github_user_id`,`login`,`access_token_encrypted`,`scopes`,`connected_at`)\nSELECT `user_id`,'live',`github_user_id`,`login`,`access_token_encrypted`,`scopes`,`connected_at` FROM `github_connections`\nUNION ALL\nSELECT `user_id`,'sandbox',`github_user_id`,`login`,`access_token_encrypted`,`scopes`,`connected_at` FROM `github_connections`;",
+      "DROP TABLE `github_connections`;",
+      "ALTER TABLE `github_connections_next` RENAME TO `github_connections`;"
+    ]
+  },
+  {
+    "name": "0041_order_charge_currency.sql",
+    "statements": [
+      "ALTER TABLE `orders` ADD `charge_amount` integer;",
+      "ALTER TABLE `orders` ADD `charge_currency` text;"
+    ]
   }
 ];

@@ -1,3 +1,7 @@
+import type {
+  InvoicePaymentInstructions,
+  PayableInvoiceMethod,
+} from "./invoice-payments.types";
 import type { OrderGateway, OrderStatus } from "./types";
 
 export type InvoiceViewerRole = "merchant" | "customer";
@@ -12,7 +16,7 @@ export interface InvoiceItem {
 }
 
 export interface Invoice {
-  /** Same as the order id the invoice is generated from. */
+  /** The order id, or the record id of a hand-made invoice. */
   id: string;
   number: string;
   status: OrderStatus;
@@ -36,6 +40,10 @@ export interface Invoice {
   environment: "sandbox" | "live";
   /** Gateway payment reference (capture id / payment intent / order id). */
   paymentReference?: string;
+  /** Written by the seller, so there is no online checkout for it. */
+  manual?: boolean;
+  /** Printed and downloaded; on screen there is a Pay button instead. */
+  paymentInstructions?: InvoicePaymentInstructions;
 }
 
 export interface InvoiceAccess {
@@ -43,4 +51,6 @@ export interface InvoiceAccess {
   role: InvoiceViewerRole;
   /** True when the customer can still pay this invoice. */
   payable: boolean;
+  /** Ways to pay a hand-made invoice, the seller's pick first. */
+  paymentMethods?: PayableInvoiceMethod[];
 }

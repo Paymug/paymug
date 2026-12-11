@@ -2,6 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { findProductById } from "@/lib/db";
+import { isInvoiceOrder } from "@/lib/invoice-order.utils";
 import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
 import { listCheckoutMethods } from "@/lib/payment-methods";
 import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
@@ -17,7 +18,8 @@ export async function getPaymentSwitch(
 ): Promise<PaymentSwitch | undefined> {
   // A renewal belongs to a running subscription: paying it another way would
   // start a second one.
-  if (order.id.startsWith("sub-")) return undefined;
+  // An invoice offers its other methods on the invoice itself.
+  if (order.id.startsWith("sub-") || isInvoiceOrder(order)) return undefined;
   const loaded = await findProductById(order.productId);
   const product = loaded && effectiveProduct(loaded, order.custom);
   if (!product || product.status !== "published") return undefined;

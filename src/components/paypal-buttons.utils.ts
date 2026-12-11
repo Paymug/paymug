@@ -15,7 +15,7 @@ export async function loadPayPalSdk(
   clientId: string,
   currency: string
 ): Promise<PayPalNamespace> {
-  const source = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency.toUpperCase())}&intent=capture&components=buttons,card-fields`;
+  const source = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency.toUpperCase())}&intent=capture&components=buttons`;
   const currentNamespace = getPayPalNamespace();
   const existingScript = document.getElementById(
     "paypal-sdk"
@@ -49,7 +49,13 @@ export async function loadPayPalSdk(
       (document.getElementById("paypal-sdk") as HTMLScriptElement | null) ||
       document.createElement("script");
 
+    const timeout = window.setTimeout(
+      () => reject(new Error("PayPal took too long to load. Please reload.")),
+      20000
+    );
+
     function resolveNamespace() {
+      window.clearTimeout(timeout);
       const paypal = getPayPalNamespace();
       if (!paypal || typeof paypal.Buttons !== "function") {
         reject(new Error("PayPal SDK loaded without the Buttons component"));
@@ -88,6 +94,56 @@ export async function loadPayPalSdk(
   });
 
   return paypalSdkPromise;
+}
+
+let cardFieldsPromise: Promise<PayPalNamespace> | undefined;
+let cardFieldsSource: string | undefined;
+
+/**
+ * Card fields load apart from the buttons: PayPal builds that script slowly
+ * (8-10s when cold), so it must never hold the buttons back.
+ */
+export function loadPayPalCardFields(
+  clientId: string,
+  currency: string
+): Promise<PayPalNamespace> {
+  const source = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency.toUpperCase())}&intent=capture&components=card-fields`;
+  if (cardFieldsPromise && cardFieldsSource === source) return cardFieldsPromise;
+
+  const holder = window as unknown as { paypalCards?: PayPalNamespace };
+  document.getElementById("paypal-sdk-cards")?.remove();
+  delete holder.paypalCards;
+
+  cardFieldsSource = source;
+  cardFieldsPromise = new Promise<PayPalNamespace>((resolve, reject) => {
+    const script = document.createElement("script");
+    const timeout = window.setTimeout(
+      () => reject(new Error("PayPal card fields took too long to load")),
+      30000
+    );
+    script.id = "paypal-sdk-cards";
+    script.src = source;
+    script.async = true;
+    script.dataset.namespace = "paypalCards";
+    script.addEventListener("load", () => {
+      window.clearTimeout(timeout);
+      const namespace = holder.paypalCards;
+      if (typeof namespace?.CardFields !== "function") {
+        reject(new Error("PayPal loaded without card fields"));
+        return;
+      }
+      resolve(namespace);
+    });
+    script.addEventListener("error", () => {
+      window.clearTimeout(timeout);
+      reject(new Error("Failed to load PayPal card fields"));
+    });
+    document.body.appendChild(script);
+  }).catch((error) => {
+    cardFieldsPromise = undefined;
+    throw error;
+  });
+  return cardFieldsPromise;
 }
 
 export async function createCheckoutPayPalOrder(

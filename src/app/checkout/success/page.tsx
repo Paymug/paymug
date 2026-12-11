@@ -25,8 +25,6 @@ import { PendingConfirmationClient } from "./PendingConfirmationClient";
 import { getLicenseEntitlementSummary } from "@/lib/license-entitlements";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { resolveProductRedirectUrl } from "@/lib/product-redirect-url";
-import { resolveReturnUrl, returnUrlCustomKey } from "@/lib/return-url";
-import { getStoreById } from "@/lib/stores";
 import { AutoRedirect } from "./AutoRedirect";
 import { AutoRefresh } from "./AutoRefresh";
 import { PaymentSwitcher } from "./PaymentSwitcher";
@@ -204,7 +202,7 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
             href={
               product
                 ? getProductPublicPath(product)
-                : `/buy/${order.productId}`
+                : `/p/${order.productId}`
             }
             className={`${buttonBaseClass} ${buttonVariantClasses.primary} mt-6`}
           >
@@ -242,18 +240,6 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
   const deliveryContent = currentUpdatesIncluded
     ? product?.deliveryContent || order.deliveryContent
     : order.deliveryContent || product?.deliveryContent;
-  // Per-checkout return URL (?[return_url]=), validated against the store's
-  // allowlist because anyone can edit it. Invalid values fall back to the
-  // product redirect URL.
-  const requestedReturnUrl = order.custom[returnUrlCustomKey];
-  const returnUrl = requestedReturnUrl
-    ? resolveReturnUrl(requestedReturnUrl, {
-        allowedDomains:
-          (await getStoreById(order.storeId, undefined, order.environment))
-            ?.allowedRedirectDomains ?? [],
-        sandbox: order.environment === "sandbox",
-      })
-    : undefined;
   const resolvedProductRedirect = product?.redirectUrl
     ? resolveProductRedirectUrl(product.redirectUrl, {
         orderId: order.id,
@@ -268,8 +254,7 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
   const productRedirectUrl = resolvedProductRedirect && isHttpUrl(resolvedProductRedirect)
     ? resolvedProductRedirect
     : undefined;
-  const redirectUrl = returnUrl ?? productRedirectUrl;
-  const autoRedirectUrl = redirectUrl && (product?.autoRedirect ?? true) ? redirectUrl : undefined;
+  const autoRedirectUrl = productRedirectUrl && (product?.autoRedirect ?? true) ? productRedirectUrl : undefined;
 
   return (
     <Shell>
@@ -358,9 +343,9 @@ export default async function CheckoutSuccessPage({ searchParams }: Props) {
       {autoRedirectUrl && <AutoRedirect url={autoRedirectUrl} />}
 
       <div className="mt-6 flex flex-wrap justify-center gap-2">
-        {redirectUrl && !autoRedirectUrl && (
+        {productRedirectUrl && !autoRedirectUrl && (
           <a
-            href={redirectUrl}
+            href={productRedirectUrl}
             className={`${buttonBaseClass} ${buttonVariantClasses.primary}`}
           >
             Continue

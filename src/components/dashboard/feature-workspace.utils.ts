@@ -25,6 +25,8 @@ const discountEditableFieldNames = [
   "value",
   "subscriptionPeriods",
   "productIds",
+  "startsAt",
+  "expiresAt",
 ];
 
 export function getFeatureFormConfig(

@@ -94,8 +94,6 @@ export interface Store {
   stripeTaxEnabled: boolean;
   abandonmentQuestion?: string;
   abandonmentOptions: string[];
-  /** Host patterns (for example "*.example.com") allowed as checkout return URLs. */
-  allowedRedirectDomains: string[];
   currency: string;
   transactionFeeType: "fixed" | "percentage";
   transactionFeeValue: number;

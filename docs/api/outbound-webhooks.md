@@ -85,7 +85,7 @@ and `webhook_test` (sent by the Send test button, `data` has `id`, `message`,
 | `customerEmail`, `customerName` | |
 | `amount`/`amountCents`, `currency` | Amount charged |
 | `discountAmount`/`discountAmountCents`, `transactionFeeAmount`/`transactionFeeAmountCents` | |
-| `custom` | **Custom checkout data**, an object of strings from `?[custom][key]=value`. Includes `return_url` when the link set `?[return_url]=`. |
+| `custom` | **Custom checkout data**, an object of strings from `?[custom][key]=value`. |
 | `gateway` | `paypal`, `stripe` or `sepay` |
 | `environment` | `live` or `sandbox` |
 | `paypalOrderId`, `stripeCheckoutSessionId`, `stripePaymentIntentId` | Gateway references |

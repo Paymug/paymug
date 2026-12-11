@@ -12,6 +12,6 @@ export function getProductPublicPath(
 ): string {
   return modePath(
     product.environment,
-    `/buy/${encodeURIComponent(getProductPublicIdentifier(product))}`,
+    `/p/${encodeURIComponent(getProductPublicIdentifier(product))}`,
   );
 }

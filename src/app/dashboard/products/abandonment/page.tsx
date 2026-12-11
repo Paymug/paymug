@@ -67,7 +67,7 @@ export default async function AbandonmentPage() {
             feedback when visitors leave checkout.
           </p>
           <Link
-            href="/dashboard/settings"
+            href="/dashboard/settings/growth"
             className={`${dashboardButtonBaseClass} mt-5 bg-accent text-dark hover:bg-accent-hover`}
           >
             Open settings

@@ -76,7 +76,14 @@ export async function resolveDiscount(
   }
 
   const expiresAt = String(discount.data.expiresAt || "");
-  if (expiresAt && new Date(expiresAt) < new Date()) {
+  if (
+    expiresAt &&
+    new Date(
+      /^\d{4}-\d{2}-\d{2}$/.test(expiresAt)
+        ? `${expiresAt}T23:59:59.999Z`
+        : expiresAt
+    ) < new Date()
+  ) {
     throw new Error("Discount code has expired");
   }
 

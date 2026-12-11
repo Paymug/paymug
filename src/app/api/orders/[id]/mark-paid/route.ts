@@ -1,4 +1,5 @@
 import { getSessionUser } from "@/lib/auth";
+import { getOrderCharge } from "@/lib/currency.utils";
 import { findOrderById } from "@/lib/db";
 import { completePluginOrder } from "@/lib/payment-plugins/order";
 import { getPlugin } from "@/lib/payment-plugins/registry";
@@ -24,8 +25,8 @@ export async function POST(request: Request, ctx: Ctx) {
       {
         type: "paid",
         orderId: order.id,
-        amount: order.amount,
-        currency: order.currency,
+        // A converted order is paid in its charge currency.
+        ...getOrderCharge(order),
       },
       {
         provider: order.gateway,

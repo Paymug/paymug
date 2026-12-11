@@ -47,7 +47,7 @@ export default async function AnalyticsPage({
           visit data.
         </p>
         <Link
-          href="/dashboard/settings"
+          href="/dashboard/settings/growth"
           className={`${dashboardButtonBaseClass} mt-6 bg-accent text-[#342900] hover:bg-accent-hover`}
         >
           Open settings

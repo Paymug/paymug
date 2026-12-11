@@ -13,7 +13,6 @@ import { uid } from "./utils";
 import { readSandboxCopy, writeSandboxCopy } from "./mode-settings";
 import { slugify } from "./format";
 import { parseAbandonmentOptions } from "./abandonment";
-import { parseRedirectDomains } from "./return-url";
 
 /** Same in both modes: the domain, access and on/off state. */
 const SHARED_FIELDS = [
@@ -98,7 +97,6 @@ function rowToStore(row: typeof stores.$inferSelect): Store {
     stripeTaxEnabled: row.stripeTaxEnabled,
     abandonmentQuestion: row.abandonmentQuestion ?? undefined,
     abandonmentOptions: parseAbandonmentOptions(row.abandonmentOptions),
-    allowedRedirectDomains: parseRedirectDomains(row.allowedRedirectDomains),
     currency: row.currency,
     transactionFeeType: row.transactionFeeType,
     transactionFeeValue: row.transactionFeeValue,
@@ -252,7 +250,6 @@ export async function createStore(
     stripeTaxEnabled: false,
     abandonmentQuestion: undefined,
     abandonmentOptions: [],
-    allowedRedirectDomains: [],
     currency: "USD",
     transactionFeeType: "fixed",
     transactionFeeValue: 0,
@@ -271,7 +268,6 @@ export async function createStore(
     analyticsCommerceMetric: null,
     abandonmentQuestion: null,
     abandonmentOptions: "[]",
-    allowedRedirectDomains: "[]",
     paymentCredentialSourceStoreId:
       store.paymentCredentialSourceStoreId ?? null,
     githubCredentialSourceStoreId:
@@ -488,13 +484,6 @@ export async function updateStore(
         : {}),
       ...(input.abandonmentOptions !== undefined
         ? { abandonmentOptions: JSON.stringify(input.abandonmentOptions) }
-        : {}),
-      ...(input.allowedRedirectDomains !== undefined
-        ? {
-            allowedRedirectDomains: JSON.stringify(
-              input.allowedRedirectDomains,
-            ),
-          }
         : {}),
       ...(input.currency !== undefined ? { currency: input.currency } : {}),
       ...(input.transactionFeeType !== undefined

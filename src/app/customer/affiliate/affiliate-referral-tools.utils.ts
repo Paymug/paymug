@@ -13,7 +13,7 @@ export function getProductAffiliatePath(
   product: Pick<CustomerAffiliateProduct, "id" | "slug">,
   username: string,
 ) {
-  return `/buy/${encodeURIComponent(product.slug || product.id)}?ref=${encodeURIComponent(username)}`;
+  return `/p/${encodeURIComponent(product.slug || product.id)}?ref=${encodeURIComponent(username)}`;
 }
 
 export function buildAffiliateEmbedCode(
