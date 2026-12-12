@@ -1,4 +1,5 @@
 "use client";
+import { ListSkeleton, Skeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NotificationRecord } from "@/lib/notifications.types";
@@ -78,7 +79,7 @@ export function NotificationHistory() {
             </Link>
           ))}
           <div ref={sentinel} className="px-4 py-3 text-center text-sm text-[#85859d]">
-            {loading && "Loading…"}
+            {loading && (items.length === 0 ? <ListSkeleton rows={6} /> : <Skeleton className="mx-auto h-4 w-32" />)}
             {error && (
               <button type="button" onClick={loadMore} className="underline">
                 Failed to load. Retry

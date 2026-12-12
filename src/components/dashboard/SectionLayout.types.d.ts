@@ -37,6 +37,6 @@ export type SectionMenuProps = Omit<SectionLayoutProps, "children">;
 
 export interface SectionHeaderProps {
   eyebrow: string;
-  title: string;
-  description: string;
+  title: ReactNode;
+  description: ReactNode;
 }

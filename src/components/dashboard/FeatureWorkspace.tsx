@@ -1,4 +1,7 @@
 "use client";
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Delete02Icon,
@@ -7,7 +10,7 @@ import {
 } from "@hugeicons/core-free-icons";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Button, Spinner } from "@/components/ui";
+import { Alert, Button } from "@/components/ui";
 import { AffiliateDetailsDrawer } from "./AffiliateDetailsDrawer";
 import { RightDrawerModal } from "./RightDrawerModal";
 import { FeatureImportButton } from "./FeatureImportButton";
@@ -16,6 +19,7 @@ import { EnvironmentCopyMenu } from "./EnvironmentCopyMenu";
 import { DiscountsTable } from "./DiscountsTable";
 import { SubscriptionsView } from "./SubscriptionsView";
 import { useRowSelection } from "./use-row-selection";
+import { DiscountsSkeleton, FeatureListSkeleton, SubscriptionsSkeleton } from "./DashboardSkeleton";
 import {
   deleteDiscountRecord,
   updateDiscountStatus,
@@ -41,11 +45,15 @@ import {
   getFeatureListValue,
 } from "./feature-workspace.utils";
 
+const noColumns: never[] = [];
+
 export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
-  const [records, setRecords] = useState<FeatureRecord[]>([]);
-  const [productOptions, setProductOptions] = useState<
-    Array<{ label: string; value: string }>
-  >([]);
+  const recordsKey = `feature:${feature.key}`;
+  const [records, setRecords] = useRemembered<FeatureRecord[]>(recordsKey, []);
+  const [productOptions, setProductOptions] = useRemembered<Array<{ label: string; value: string }>>(
+    `feature-products:${feature.key}`,
+    [],
+  );
   const [values, setValues] = useState<FeatureFormValues>(() =>
     createEmptyFeatureValues(feature)
   );
@@ -53,16 +61,17 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
   const [formOpen, setFormOpen] = useState(false);
   const [selectedAffiliate, setSelectedAffiliate] =
     useState<FeatureRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !isRemembered(recordsKey));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const drawerRef = useRef<RightDrawerModalHandle>(null);
   const formFeature = getFeatureFormConfig(feature, Boolean(editingId));
   const selectable = feature.key === "customers" || feature.key === "campaigns";
   const selection = useRowSelection(records.map((record) => record.id));
+  const table = useDataTable(`feature-${feature.key}`, noColumns);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(!isRemembered(recordsKey));
     try {
       const response = await fetch(`/api/features/${feature.key}`);
       const data = (await response.json()) as FeatureRecordsResponse;
@@ -89,7 +98,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
     } finally {
       setLoading(false);
     }
-  }, [feature.key]);
+  }, [feature.key, recordsKey, setProductOptions, setRecords]);
 
   useEffect(() => {
     void load();
@@ -378,12 +387,16 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
           onEdit={startEdit}
           onDelete={(record) => void removeRecord(record)}
         />
+      ) : loading && feature.key === "subscriptions" ? (
+        <SubscriptionsSkeleton />
       ) : (
-      <div className={`${dashboardCardClass} mt-3 overflow-hidden`}>
+      <div className={`${dashboardCardClass} mt-3`}>
         {loading ? (
-          <div className="flex min-h-56 items-center justify-center text-sm text-muted">
-            <Spinner className="mr-2 h-4 w-4" /> Loading…
-          </div>
+          feature.key === "discounts" ? (
+            <DiscountsSkeleton />
+          ) : (
+            <FeatureListSkeleton feature={feature} />
+          )
         ) : records.length === 0 ? (
           <div className="flex min-h-56 items-center justify-center p-8 text-center">
             <div className="max-w-sm">
@@ -403,7 +416,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
             onDelete={(record) => void removeRecord(record)}
           />
         ) : (
-          <div className="overflow-x-auto">
+          <DataTableFrame bare table={table} total={records.length}>
             <table
               className="w-full text-left text-sm"
               style={{
@@ -442,7 +455,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
                 </tr>
               </thead>
               <tbody>
-                {records.map((record, index) => (
+                {table.pageRows(records).map((record, index) => (
                   <tr
                     key={record.id}
                     className={`group border-b border-border last:border-0 ${
@@ -510,7 +523,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
                           onChange={(event) =>
                             selection.toggle(
                               record.id,
-                              index,
+                              table.pageOffset(records.length) + index,
                               (event.nativeEvent as MouseEvent).shiftKey
                             )
                           }
@@ -578,7 +591,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTableFrame>
         )}
       </div>
       )}

@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
 	turbopack: {
 		root: process.cwd(),
 	},
+	experimental: {
+		// Visited pages are reused for 5 minutes. Saving anything clears them
+		// (see ForgetOnSave).
+		staleTimes: { dynamic: 300 },
+	},
 	allowedDevOrigins: ['paymug.dev'],
 	async rewrites() {
 		return [

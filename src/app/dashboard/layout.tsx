@@ -1,7 +1,10 @@
+import { Suspense } from "react";
+import { ForgetOnSave } from "@/components/ForgetOnSave";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { DashboardNav } from "@/components/DashboardNav";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
+import { DashboardShellSkeleton } from "@/components/dashboard/DashboardSkeleton";
 import { DashboardTopbar } from "@/components/dashboard/DashboardTopbar";
 import { getSessionUser, getSessionUserId } from "@/lib/auth";
 import {
@@ -23,11 +26,20 @@ import { TablePreferencesProvider } from "@/components/dashboard/data-table/Tabl
 import { TimeZoneProvider } from "@/components/dashboard/TimeZoneProvider";
 import { DashboardProFeatureGate } from "@/components/dashboard/DashboardProFeatureGate";
 
-export default async function DashboardLayout({
+/** Shows the dashboard frame at once while the account and store load. */
+export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  return (
+    <Suspense fallback={<DashboardShellSkeleton />}>
+      <DashboardFrame>{children}</DashboardFrame>
+    </Suspense>
+  );
+}
+
+async function DashboardFrame({ children }: { children: React.ReactNode }) {
   // Checked first with raw SQL: queries against an outdated schema would fail.
   const pendingMigrations = await getPendingDatabaseMigrations().catch(
     () => [],
@@ -101,6 +113,7 @@ export default async function DashboardLayout({
     >
       <main className="relative row-start-3 min-w-0 overflow-x-clip px-4 pb-7 [&_a]:cursor-pointer [&_button]:cursor-pointer sm:px-8 lg:col-start-2 lg:row-start-2 lg:px-10 lg:pb-10">
         <DashboardProFeatureGate license={license}>
+          <ForgetOnSave />
           <TablePreferencesProvider preferences={tablePreferences}>
             {children}
           </TablePreferencesProvider>

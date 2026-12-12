@@ -1,4 +1,6 @@
 "use client";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowRight02Icon,
@@ -16,11 +18,14 @@ import type { CustomerAffiliateProduct } from "@/lib/customer-affiliate-portal.t
 import { modePath } from "@/lib/store-mode.utils";
 import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
+const noColumns: never[] = [];
+
 export function CustomerAffiliateProductsPortal({
   customer,
   data,
 }: CustomerAffiliatePortalProps) {
   const mode = useCustomerMode();
+  const table = useDataTable("customer-affiliate-products", noColumns, { local: true });
   const [selectedStoreId, setSelectedStoreId] = useState(data.programs[0]?.storeId || "");
   const [selectedProduct, setSelectedProduct] = useState<CustomerAffiliateProduct | null>(null);
   const program = data.programs.find((candidate) => candidate.storeId === selectedStoreId) || data.programs[0];
@@ -49,6 +54,7 @@ export function CustomerAffiliateProductsPortal({
               onChange={(event) => {
                 setSelectedStoreId(event.target.value);
                 setSelectedProduct(null);
+                table.setPage(0);
               }}
               className="min-w-56 rounded-xl border border-[#e8e8ee] bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
             >
@@ -65,7 +71,8 @@ export function CustomerAffiliateProductsPortal({
             <Link href={modePath(mode, "/customer/affiliate")} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#8a6800]">Open overview <HugeiconsIcon icon={ArrowRight02Icon} size={15} /></Link>
           </div>
         ) : program.products.length ? (
-          <div className="overflow-x-auto rounded-2xl border border-[#e8e8ee] bg-white">
+          <div className="rounded-2xl border border-[#e8e8ee] bg-white">
+            <DataTableFrame bare table={table} total={program.products.length}>
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e8e8ee] bg-[#fafafd] text-[#85859d]">
@@ -79,7 +86,7 @@ export function CustomerAffiliateProductsPortal({
                 </tr>
               </thead>
               <tbody>
-                {program.products.map((product) => {
+                {table.pageRows(program.products).map((product) => {
                   const commission = calculateAffiliateCommission(
                     product.price,
                     program.commissionType,
@@ -140,6 +147,7 @@ export function CustomerAffiliateProductsPortal({
                 })}
               </tbody>
             </table>
+            </DataTableFrame>
           </div>
         ) : (
           <div className="rounded-2xl border border-[#e8e8ee] p-10 text-center text-sm text-[#85859d]">This store has no published products yet.</div>

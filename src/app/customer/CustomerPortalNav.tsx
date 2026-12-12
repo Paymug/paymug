@@ -15,6 +15,7 @@ import { AppIcon } from "@/components/dashboard/Icon";
 import { isCustomerPortalNavItemActive } from "./customer-portal.utils";
 import type { CustomerPortalNavProps } from "./CustomerPortalNav.types";
 import Powered from "@/components/PoweredBy";
+import { Skeleton } from "@/components/Skeleton";
 import { modePath } from "@/lib/store-mode.utils";
 import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
@@ -56,7 +57,8 @@ export function CustomerPortalNav({
   customer,
   affiliateEnabled,
   branding,
-}: CustomerPortalNavProps) {
+}: Omit<CustomerPortalNavProps, "customer"> &
+  Partial<Pick<CustomerPortalNavProps, "customer">>) {
   const mode = useCustomerMode();
   const pathname = usePathname();
   const customerNavItems = [...navItems, accountNavItem];
@@ -73,7 +75,9 @@ export function CustomerPortalNav({
             className="flex min-w-0 items-center gap-2.5"
             aria-label={`${branding?.storeName || "Paymug"} customer portal`}
           >
-            {branding?.storeLogoImageUrl ? (
+            {!customer ? (
+              <Skeleton className="h-9 w-32" />
+            ) : branding?.storeLogoImageUrl ? (
               <img
                 src={branding.storeLogoImageUrl}
                 alt=""
@@ -82,9 +86,11 @@ export function CustomerPortalNav({
             ) : (
               <AppIcon size={36} />
             )}
-            <span className="truncate text-base font-bold tracking-tight text-[#333]">
-              {branding?.storeName || "Paymug"}
-            </span>
+            {customer && (
+              <span className="truncate text-base font-bold tracking-tight text-[#333]">
+                {branding?.storeName || "Paymug"}
+              </span>
+            )}
           </Link>
         </div>
         <nav className="flex-1 px-5 pt-1" aria-label="Customer portal navigation">
@@ -131,6 +137,7 @@ export function CustomerPortalNav({
           <p className="text-xs font-medium uppercase tracking-wide text-[#a0a0b2]">
             Signed in as
           </p>
+          {customer ? (
           <div className="mt-2 flex items-center gap-2.5">
             <CustomerAvatar
               name={customer.name || customer.email}
@@ -147,6 +154,9 @@ export function CustomerPortalNav({
               <p className="truncate text-xs text-[#85859d]">{customer.email}</p>
             </div>
           </div>
+          ) : (
+            <Skeleton className="mt-2 h-8 w-full" />
+          )}
         </div>
         <div className="px-6">
         <Powered />
@@ -160,7 +170,9 @@ export function CustomerPortalNav({
             className="flex min-w-0 items-center gap-2"
             aria-label={`${branding?.storeName || "Paymug"} customer portal`}
           >
-            {branding?.storeLogoImageUrl ? (
+            {!customer ? (
+              <Skeleton className="h-8 w-28" />
+            ) : branding?.storeLogoImageUrl ? (
               <img
                 src={branding.storeLogoImageUrl}
                 alt=""
@@ -169,12 +181,14 @@ export function CustomerPortalNav({
             ) : (
               <AppIcon size={32} />
             )}
-            <span className="max-w-40 truncate text-sm font-bold tracking-tight">
-              {branding?.storeName || "Paymug"}
-            </span>
+            {customer && (
+              <span className="max-w-40 truncate text-sm font-bold tracking-tight">
+                {branding?.storeName || "Paymug"}
+              </span>
+            )}
           </Link>
           <span className="max-w-44 truncate text-xs text-[#85859d]">
-            {customer.name || customer.email}
+            {customer?.name || customer?.email}
           </span>
         </div>
         <nav

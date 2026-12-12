@@ -1,4 +1,6 @@
 "use client";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown02Icon,
@@ -18,6 +20,8 @@ import type {
   CategoryApiResponse,
 } from "./categories.types";
 
+const noColumns: never[] = [];
+
 export function CategoriesWorkspace({
   categories,
   products,
@@ -30,6 +34,7 @@ export function CategoriesWorkspace({
   const [error, setError] = useState<string | null>(null);
   const [orderedCategories, setOrderedCategories] = useState(categories);
   const [reordering, setReordering] = useState(false);
+  const table = useDataTable("categories", noColumns);
 
   useEffect(() => setOrderedCategories(categories), [categories]);
 
@@ -106,8 +111,9 @@ export function CategoriesWorkspace({
         </div>
       )}
 
-      <section className="mt-6 overflow-x-auto rounded-xl border border-[#e8e8ee] bg-white">
+      <section className="mt-6 rounded-xl border border-[#e8e8ee] bg-white">
         {orderedCategories.length ? (
+          <DataTableFrame bare table={table} total={orderedCategories.length}>
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#e8e8ee] text-muted">
@@ -118,7 +124,9 @@ export function CategoriesWorkspace({
               </tr>
             </thead>
             <tbody>
-              {orderedCategories.map((category, index) => (
+              {table.pageRows(orderedCategories).map((category, pageIndex) => {
+                const index = table.pageOffset(orderedCategories.length) + pageIndex;
+                return (
                 <tr
                   key={category.id}
                   className="border-b border-[#ededf2] last:border-0"
@@ -170,9 +178,11 @@ export function CategoriesWorkspace({
                     </div>
                   </td>
                 </tr>
-              ))}
+              );
+              })}
             </tbody>
           </table>
+          </DataTableFrame>
         ) : (
           <div className="px-6 py-14 text-center">
             <p className="text-sm font-medium">No product categories yet</p>

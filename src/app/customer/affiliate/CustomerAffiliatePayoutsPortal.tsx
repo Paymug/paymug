@@ -1,4 +1,6 @@
 "use client";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   DollarCircleIcon,
@@ -17,11 +19,14 @@ import type { CustomerAffiliatePortalProps } from "./CustomerAffiliatePortal.typ
 import { modePath } from "@/lib/store-mode.utils";
 import { useCustomerMode } from "@/app/customer/CustomerModeContext";
 
+const noColumns: never[] = [];
+
 export function CustomerAffiliatePayoutsPortal({
   customer,
   data,
 }: CustomerAffiliatePortalProps) {
   const mode = useCustomerMode();
+  const table = useDataTable("customer-affiliate-payouts", noColumns, { local: true });
   const browserTimeZone = useBrowserTimeZone();
   const [selectedStoreId, setSelectedStoreId] = useState(data.programs[0]?.storeId || "");
   const program = data.programs.find((candidate) => candidate.storeId === selectedStoreId) || data.programs[0];
@@ -52,7 +57,10 @@ export function CustomerAffiliatePayoutsPortal({
           {data.programs.length > 1 && (
             <select
               value={program.storeId}
-              onChange={(event) => setSelectedStoreId(event.target.value)}
+              onChange={(event) => {
+                setSelectedStoreId(event.target.value);
+                table.setPage(0);
+              }}
               className="min-w-56 rounded-xl border border-[#e8e8ee] bg-white px-3.5 py-2.5 text-sm font-medium outline-none"
             >
               {data.programs.map((option) => <option key={option.storeId} value={option.storeId}>{option.storeName}</option>)}
@@ -83,9 +91,9 @@ export function CustomerAffiliatePayoutsPortal({
               </div>
             </div>
 
-            <section className="mt-5 overflow-hidden rounded-2xl border border-[#e8e8ee] bg-white">
+            <section className="mt-5 rounded-2xl border border-[#e8e8ee] bg-white">
               {reports.length ? (
-                <div className="overflow-x-auto">
+                <DataTableFrame bare table={table} total={reports.length}>
                   <table className="w-full min-w-[44rem] text-left text-sm">
                     <thead className="border-b border-[#e8e8ee] bg-[#fafafd] text-[#85859d]">
                       <tr>
@@ -97,7 +105,7 @@ export function CustomerAffiliatePayoutsPortal({
                       </tr>
                     </thead>
                     <tbody>
-                      {reports.map((report) => (
+                      {table.pageRows(reports).map((report) => (
                         <tr key={report.id} className="border-b border-[#eeeeF2] last:border-0">
                           <td className="px-5 py-4 font-medium">{report.reference || report.id}</td>
                           <td className="px-5 py-4 text-[#696978]">{formatCustomerPortalDateTime(report.createdAt, browserTimeZone)}</td>
@@ -110,7 +118,7 @@ export function CustomerAffiliatePayoutsPortal({
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </DataTableFrame>
               ) : (
                 <div className="grid min-h-56 place-items-center p-8 text-center">
                   <div>

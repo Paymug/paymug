@@ -1,7 +1,8 @@
 "use client";
 
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { Skeleton } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
-import { Spinner } from "@/components/ui";
 import { badgeBaseClass, badgeVariantClasses } from "@/components/ui.styles";
 import type {
   StripeConnectionCardProps,
@@ -37,14 +38,18 @@ export function StripeConnectionCard({
   mode,
   onStatusChange,
 }: StripeConnectionCardProps) {
-  const [connection, setConnection] =
-    useState<StripeConnectionResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [connection, setConnection] = useRemembered<StripeConnectionResponse | null>(
+    `stripe:${mode}`,
+    null,
+  );
+  const [loading, setLoading] = useState(
+    () => !isRemembered(`stripe:${mode}`),
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    setLoading(!isRemembered(`stripe:${mode}`));
     setError(null);
     void fetchStripeConnection(mode)
       .then((data) => {
@@ -67,13 +72,14 @@ export function StripeConnectionCard({
     return () => {
       active = false;
     };
-  }, [mode, onStatusChange]);
+  }, [mode, onStatusChange, setConnection]);
 
   if (loading) {
     return (
       <div className="p-1 sm:p-2">
-        <div className="flex items-center text-sm text-muted">
-          <Spinner className="mr-2 h-4 w-4" /> Loading Stripe {mode}…
+        <div className="space-y-3" aria-busy="true">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-10 w-full" />
         </div>
       </div>
     );

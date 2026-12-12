@@ -1,4 +1,8 @@
 "use client";
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { ListSkeleton } from "@/components/Skeleton";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Delete02Icon,
@@ -15,7 +19,7 @@ import { useTimeZone } from "./TimeZoneProvider";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { OutboundWebhookRecord } from "@/lib/outbound-webhooks.types";
-import { Alert, Button, Spinner } from "@/components/ui";
+import { Alert, Button } from "@/components/ui";
 import {
   badgeBaseClass,
   badgeVariantClasses,
@@ -33,13 +37,19 @@ import {
   getWebhookRequestBody,
 } from "./webhooks-workspace.utils";
 
+const noColumns: never[] = [];
+
 export function WebhooksWorkspace() {
+  const deliveriesTable = useDataTable("webhook-deliveries", noColumns);
   const timeZone = useTimeZone();
-  const [webhooks, setWebhooks] = useState<OutboundWebhookRecord[]>([]);
-  const [deliveries, setDeliveries] = useState<
+  const [webhooks, setWebhooks] = useRemembered<OutboundWebhookRecord[]>(
+    "webhooks",
+    [],
+  );
+  const [deliveries, setDeliveries] = useRemembered<
     NonNullable<WebhooksResponse["deliveries"]>
-  >([]);
-  const [loading, setLoading] = useState(true);
+  >("webhook-deliveries", []);
+  const [loading, setLoading] = useState(() => !isRemembered("webhooks"));
   const [testingWebhookId, setTestingWebhookId] = useState<string | null>(null);
   const [resendingDeliveryId, setResendingDeliveryId] = useState<string | null>(
     null,
@@ -48,7 +58,7 @@ export function WebhooksWorkspace() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(!isRemembered("webhooks"));
     try {
       const response = await fetch("/api/webhooks");
       const data = (await response.json()) as WebhooksResponse;
@@ -62,7 +72,7 @@ export function WebhooksWorkspace() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setDeliveries, setWebhooks]);
 
   useEffect(() => {
     void load();
@@ -177,9 +187,7 @@ export function WebhooksWorkspace() {
 
       <div className={dashboardCardClass + " mt-3 overflow-hidden"}>
         {loading ? (
-          <div className="flex min-h-56 items-center justify-center text-sm text-muted">
-            <Spinner className="mr-2 h-4 w-4" /> Loading…
-          </div>
+          <ListSkeleton />
         ) : webhooks.length === 0 ? (
           <div className="flex min-h-56 items-center justify-center p-8 text-center">
             <div className="max-w-sm">
@@ -308,13 +316,13 @@ export function WebhooksWorkspace() {
           Request payload, HTTP status, and response from each endpoint.
         </p>
       </div>
-      <div className={dashboardCardClass + " overflow-hidden"}>
+      <div className={dashboardCardClass}>
         {deliveries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted">
             No events have been delivered yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <DataTableFrame bare table={deliveriesTable} total={deliveries.length}>
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">
@@ -328,7 +336,7 @@ export function WebhooksWorkspace() {
                 </tr>
               </thead>
               <tbody>
-                {deliveries.map((delivery) => {
+                {deliveriesTable.pageRows(deliveries).map((delivery) => {
                   const webhook = webhooks.find(
                     (item) => item.id === delivery.webhookId,
                   );
@@ -417,7 +425,7 @@ export function WebhooksWorkspace() {
                 })}
               </tbody>
             </table>
-          </div>
+          </DataTableFrame>
         )}
       </div>
     </div>

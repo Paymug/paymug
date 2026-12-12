@@ -15,6 +15,8 @@ export interface DashboardNavProps {
   affiliatesEnabled: boolean;
   emailCampaignsEnabled: boolean;
   analyticsEnabled: boolean;
+  /** Account and store are not known yet. */
+  loading?: boolean;
 }
 
 export interface DashboardFeatureVisibility {

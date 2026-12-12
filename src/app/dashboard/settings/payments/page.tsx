@@ -1,8 +1,10 @@
 "use client";
 
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { ListSkeleton } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Spinner } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import type { PaymentProviderResponse } from "./page.types";
 import { PaymentMethodList } from "./PaymentMethodList";
 import {
@@ -12,11 +14,13 @@ import {
 
 export default function PaymentsPage() {
   const router = useRouter();
-  const [enabled, setEnabled] = useState<string[]>([]);
-  const [methods, setMethods] = useState<
+  const [enabled, setEnabled] = useRemembered<string[]>("payment-enabled", []);
+  const [methods, setMethods] = useRemembered<
     NonNullable<PaymentProviderResponse["methods"]>
-  >([]);
-  const [loading, setLoading] = useState(true);
+  >("payment-methods", []);
+  const [loading, setLoading] = useState(
+    () => !isRemembered("payment-methods"),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -44,7 +48,7 @@ export default function PaymentsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [setEnabled, setMethods]);
 
   async function changeMethods(next: string[]) {
     setSaving(true);
@@ -68,8 +72,8 @@ export default function PaymentsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-muted">
-        <Spinner className="mr-2 h-5 w-5" /> Loading…
+      <div className="pt-6">
+        <ListSkeleton />
       </div>
     );
   }

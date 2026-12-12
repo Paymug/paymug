@@ -1,4 +1,9 @@
 "use client";
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { TableSkeleton } from "./data-table/TableSkeleton";
+import { apiKeyColumns } from "./DashboardSkeleton";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   BlockedIcon,
@@ -10,7 +15,7 @@ import {
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 import { useTimeZone } from "./TimeZoneProvider";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Input, Spinner } from "@/components/ui";
+import { Alert, Button, Input } from "@/components/ui";
 import {
   badgeBaseClass,
   badgeVariantClasses,
@@ -29,20 +34,23 @@ import {
   dashboardIconButtonClass,
 } from "./dashboard.styles";
 
+const noColumns: never[] = [];
+
 export function ApiKeysWorkspace() {
+  const keysTable = useDataTable("api-keys", noColumns);
   const timeZone = useTimeZone();
-  const [keys, setKeys] = useState<ApiKeyRecord[]>([]);
+  const [keys, setKeys] = useRemembered<ApiKeyRecord[]>("api-keys", []);
   const [name, setName] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [scopes, setScopes] = useState<string[]>([]);
   const [secret, setSecret] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !isRemembered("api-keys"));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    setLoading(!isRemembered("api-keys"));
     try {
       const response = await fetch("/api/api-keys");
       const data = (await response.json()) as ApiKeysResponse;
@@ -245,11 +253,9 @@ export function ApiKeysWorkspace() {
 
       {!formOpen && error && <div className="mt-3"><Alert>{error}</Alert></div>}
 
-      <div className={`${dashboardCardClass} mt-3 overflow-hidden`}>
+      <div className={`${dashboardCardClass} mt-3`}>
         {loading ? (
-          <div className="flex min-h-56 items-center justify-center text-sm text-muted">
-            <Spinner className="mr-2 h-4 w-4" /> Loading…
-          </div>
+          <TableSkeleton bare tableId="api-keys" columns={apiKeyColumns} minWidth={800} rows={3} />
         ) : keys.length === 0 ? (
           <div className="flex min-h-56 items-center justify-center p-8 text-center">
             <div className="max-w-sm">
@@ -261,7 +267,7 @@ export function ApiKeysWorkspace() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <DataTableFrame bare table={keysTable} total={keys.length}>
             <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">
@@ -274,7 +280,7 @@ export function ApiKeysWorkspace() {
                 </tr>
               </thead>
               <tbody>
-                {keys.map((key) => (
+                {keysTable.pageRows(keys).map((key) => (
                   <tr key={key.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-3 font-medium">{key.name}</td>
                     <td className="px-4 py-3 font-mono">{key.keyPrefix}</td>
@@ -309,7 +315,7 @@ export function ApiKeysWorkspace() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTableFrame>
         )}
       </div>
     </div>

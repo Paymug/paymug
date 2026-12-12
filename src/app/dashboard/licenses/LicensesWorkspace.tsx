@@ -1,12 +1,13 @@
 "use client";
 
+import { licenseColumns } from "@/components/dashboard/data-table/columns";
 import {
   DataTableColgroup,
+  DataTableFrame,
   DataTableHeadCell,
   DataTableSettingsCell,
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
-import type { DataTableColumn } from "@/components/dashboard/data-table/data-table.types";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
@@ -27,14 +28,6 @@ function statusVariant(
   if (status === "revoked") return "danger";
   return "muted";
 }
-
-const licenseColumns: DataTableColumn[] = [
-  { id: "license", label: "License", width: 200 },
-  { id: "status", label: "Status", width: 170, minWidth: 150 },
-  { id: "expiry", label: "Expiry", width: 130 },
-  { id: "customer", label: "Customer", width: 200 },
-  { id: "product", label: "Product", width: 200 },
-];
 
 export function LicensesWorkspace({
   licenses,
@@ -83,7 +76,7 @@ export function LicensesWorkspace({
           </p>
         </div>
       ) : (
-        <div className={`${dashboardCardClass} mt-6 overflow-x-auto`}>
+        <DataTableFrame table={table} total={rows.length} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -99,7 +92,7 @@ export function LicensesWorkspace({
             </tr>
           </thead>
             <tbody>
-              {rows.map((license) => (
+              {table.pageRows(rows).map((license) => (
                 <tr
                   key={license.id}
                   onClick={() => setSelected(license)}
@@ -162,7 +155,7 @@ export function LicensesWorkspace({
               ))}
             </tbody>
           </table>
-        </div>
+        </DataTableFrame>
       )}
 
       {selected && (

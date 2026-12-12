@@ -1,12 +1,13 @@
 "use client";
 
+import { customerColumns } from "@/components/dashboard/data-table/columns";
 import {
   DataTableColgroup,
+  DataTableFrame,
   DataTableHeadCell,
   DataTableSettingsCell,
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
-import type { DataTableColumn } from "@/components/dashboard/data-table/data-table.types";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
@@ -28,19 +29,6 @@ import type {
   CustomerSummary,
   CustomersWorkspaceProps,
 } from "./customers.types";
-
-const customerColumns: DataTableColumn[] = [
-  { id: "firstSeen", label: "First seen", width: 130 },
-  { id: "name", label: "Name", width: 200 },
-  { id: "source", label: "Source", width: 160 },
-  { id: "city", label: "City", width: 130 },
-  { id: "country", label: "Country", width: 130 },
-  { id: "status", label: "Status", width: 120 },
-  { id: "subscriptions", label: "Subscriptions", width: 140 },
-  { id: "orders", label: "Orders", width: 90 },
-  { id: "mrr", label: "MRR", width: 110 },
-  { id: "revenue", label: "Revenue", width: 120 },
-];
 
 export function CustomersWorkspace({
   customers,
@@ -96,7 +84,7 @@ export function CustomersWorkspace({
           </p>
         </div>
       ) : (
-        <div className={`${dashboardCardClass} mt-6 overflow-x-auto`}>
+        <DataTableFrame table={table} total={customers.length} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -112,7 +100,7 @@ export function CustomersWorkspace({
             </tr>
           </thead>
             <tbody>
-              {customers.map((customer) => (
+              {table.pageRows(customers).map((customer) => (
                 <tr
                   key={customer.email}
                   onClick={() => setSelectedCustomer(customer)}
@@ -204,7 +192,7 @@ export function CustomersWorkspace({
               ))}
             </tbody>
           </table>
-        </div>
+        </DataTableFrame>
       )}
 
       {selectedCustomer && (

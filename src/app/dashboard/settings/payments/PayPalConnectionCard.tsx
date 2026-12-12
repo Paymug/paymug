@@ -1,7 +1,9 @@
 "use client";
 
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { Skeleton } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Spinner } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { badgeBaseClass, badgeVariantClasses } from "@/components/ui.styles";
 import type {
   PayPalConnectionCardProps,
@@ -40,16 +42,20 @@ export function PayPalConnectionCard({
   mode,
   onStatusChange,
 }: PayPalConnectionCardProps) {
-  const [connection, setConnection] =
-    useState<PayPalConnectionResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [connection, setConnection] = useRemembered<PayPalConnectionResponse | null>(
+    `paypal:${mode}`,
+    null,
+  );
+  const [loading, setLoading] = useState(
+    () => !isRemembered(`paypal:${mode}`),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const load = useCallback(
     (silent = false) => {
-      if (!silent) setLoading(true);
+      if (!silent) setLoading(!isRemembered(`paypal:${mode}`));
       setError(null);
       setSuccess(null);
       void fetchPayPalConnection(mode)
@@ -68,7 +74,7 @@ export function PayPalConnectionCard({
           if (!silent) setLoading(false);
         });
     },
-    [mode, onStatusChange]
+    [mode, onStatusChange, setConnection]
   );
 
   useEffect(() => {
@@ -112,8 +118,9 @@ export function PayPalConnectionCard({
   if (loading) {
     return (
       <div className="p-1 sm:p-2">
-        <div className="flex items-center text-sm text-muted">
-          <Spinner className="mr-2 h-4 w-4" /> Loading PayPal {mode}…
+        <div className="space-y-3" aria-busy="true">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-10 w-full" />
         </div>
       </div>
     );

@@ -36,6 +36,7 @@ import { useDashboardShell } from "./dashboard/DashboardShell";
 import type { DashboardNavProps } from "./DashboardNav.types";
 import clsx from "clsx";
 import { cardClass } from "./ui.styles";
+import { Skeleton } from "./Skeleton";
 
 export function DashboardNav({
   storeName,
@@ -48,6 +49,7 @@ export function DashboardNav({
   affiliatesEnabled,
   emailCampaignsEnabled,
   analyticsEnabled,
+  loading = false,
 }: DashboardNavProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -271,15 +273,19 @@ export function DashboardNav({
             <HugeiconsIcon icon={SlidersHorizontalIcon} size={17} />
             {dashboardSetupLink.label}
             <span className="ml-auto grid min-w-9 place-items-center rounded-full px-1.5 py-0.5 font-semibold text-[10px] bg-accent">
-              {setupProgress}%
+              {loading ? "…" : `${setupProgress}%`}
             </span>
           </Link>
         </nav>
 
-        <DashboardEnvironmentSwitch
-          environment={environment}
-          availability={environmentAvailability}
-        />
+        {loading ? (
+          <Skeleton className="mx-6 my-3 h-5 w-32" />
+        ) : (
+          <DashboardEnvironmentSwitch
+            environment={environment}
+            availability={environmentAvailability}
+          />
+        )}
 
 
         <div
@@ -360,7 +366,7 @@ export function DashboardNav({
               href={`/dashboard/settings/store`}
               className="block truncate text-sm font-medium hover:text-accent-hover"
             >
-              {storeName}
+              {loading ? <Skeleton /> : storeName}
             </Link>
           </div>
           <button

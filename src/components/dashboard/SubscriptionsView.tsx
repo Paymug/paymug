@@ -1,5 +1,6 @@
 "use client";
 
+import { subscriptionColumns } from "@/components/dashboard/data-table/columns";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
@@ -23,11 +24,11 @@ import { RightDrawerModal } from "./RightDrawerModal";
 import { dashboardCardClass } from "./dashboard.styles";
 import {
   DataTableColgroup,
+  DataTableFrame,
   DataTableHeadCell,
   DataTableSettingsCell,
   DataTableSettingsHeadCell,
 } from "./data-table/DataTableParts";
-import type { DataTableColumn } from "./data-table/data-table.types";
 import { useDataTable } from "./data-table/use-data-table";
 import { badgeBaseClass } from "@/components/ui.styles";
 import {
@@ -72,15 +73,6 @@ const statusFilterOptions = [
 const statusLines: Array<{ status: string; label: string; color: string }> = [
   { status: "active", label: "Active", color: "#179a58" },
   { status: "trialing", label: "Trial", color: "#f5c518" },
-];
-
-const subscriptionColumns: DataTableColumn[] = [
-  { id: "order", label: "Order Number", width: 150 },
-  { id: "date", label: "Date", width: 150 },
-  { id: "status", label: "Status", width: 150 },
-  { id: "customer", label: "Customer", width: 220 },
-  { id: "product", label: "Product", width: 240 },
-  { id: "revenue", label: "Revenue", width: 150, align: "right" },
 ];
 
 export function SubscriptionsView({
@@ -272,7 +264,10 @@ export function SubscriptionsView({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+                setQuery(event.target.value);
+                table.setPage(0);
+              }}
             placeholder="Search subscriptions by product, name or email…"
             aria-label="Search subscriptions"
             className="w-full border-0 bg-transparent py-2 pl-8 text-sm text-[#27272f] outline-none placeholder:text-[#9191aa]"
@@ -283,7 +278,10 @@ export function SubscriptionsView({
             <span>Status:</span>
             <StatusMultiFilter
               values={statuses}
-              onChange={setStatuses}
+              onChange={(next) => {
+                setStatuses(next);
+                table.setPage(0);
+              }}
               options={statusFilterOptions}
               allLabel="All Subscriptions"
               ariaLabel="Filter by status"
@@ -312,7 +310,7 @@ export function SubscriptionsView({
         </div>
       </div>
 
-      <div className={`${dashboardCardClass} mt-3 overflow-x-auto`}>
+      <DataTableFrame table={table} total={rows.length} className="mt-3">
         <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -334,7 +332,7 @@ export function SubscriptionsView({
                 </td>
               </tr>
             ) : (
-              rows.map(({ record, count }) => {
+              table.pageRows(rows).map(({ record, count }) => {
                 const style = getSubscriptionStatusStyle(record.status);
                 const name = getSubscriptionCustomerName(record);
                 const email = record.subtitle || "";
@@ -408,7 +406,7 @@ export function SubscriptionsView({
             )}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
 
       {selected && (
         <SubscriptionDetailDrawer

@@ -27,6 +27,17 @@ export async function listVisitorEvents(
 ): Promise<VisitorEvent[]> {
   const db = await getDb();
   return db.query.visitorEvents.findMany({
+    // Only what the pages read; every row is also sent on to the browser.
+    columns: {
+      visitorId: true,
+      path: true,
+      source: true,
+      device: true,
+      os: true,
+      city: true,
+      country: true,
+      createdAt: true,
+    },
     where: and(
       eq(visitorEvents.storeId, storeId),
       eq(visitorEvents.environment, environment),

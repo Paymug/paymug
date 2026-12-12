@@ -7,6 +7,7 @@ const tablePreferenceSchema = z.object({
   tableId: z.string().min(1).max(64),
   hidden: z.array(z.string().max(64)).max(64),
   widths: z.record(z.string().max(64), z.number().min(20).max(2000)),
+  pageSize: z.number().int().min(1).max(500).optional(),
 });
 
 export async function PATCH(request: Request) {
@@ -21,6 +22,7 @@ export async function PATCH(request: Request) {
   await saveTablePreference(user.id, parsed.data.tableId, {
     hidden: parsed.data.hidden,
     widths: parsed.data.widths,
+    pageSize: parsed.data.pageSize,
   });
   return Response.json({ ok: true });
 }

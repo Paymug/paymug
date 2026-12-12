@@ -1,13 +1,15 @@
 "use client";
 
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { ListSkeleton } from "@/components/Skeleton";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Spinner } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import type { TaxSettingsResponse } from "./page.types";
 
 export function TaxSettings() {
-  const [data, setData] = useState<TaxSettingsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useRemembered<TaxSettingsResponse | null>("tax", null);
+  const [loading, setLoading] = useState(() => !isRemembered("tax"));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,7 +26,7 @@ export function TaxSettings() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setData]);
 
   useEffect(() => {
     void load();
@@ -53,8 +55,8 @@ export function TaxSettings() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-muted">
-        <Spinner className="mr-2 h-5 w-5" /> Loading…
+      <div className="pt-6">
+        <ListSkeleton />
       </div>
     );
   }

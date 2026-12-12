@@ -1,4 +1,6 @@
 "use client";
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   MoreHorizontalIcon,
@@ -134,6 +136,8 @@ function RowMenu({
   );
 }
 
+const noColumns: never[] = [];
+
 export function DiscountsTable({
   records,
   busy,
@@ -148,6 +152,7 @@ export function DiscountsTable({
     () => filterDiscounts(records, query, status),
     [records, query, status],
   );
+  const table = useDataTable("discounts", noColumns);
 
   return (
     <div>
@@ -157,7 +162,10 @@ export function DiscountsTable({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              table.setPage(0);
+            }}
             placeholder="Search discounts by name or code…"
             aria-label="Search discounts"
             className="w-full bg-transparent text-foreground outline-none placeholder:text-muted"
@@ -167,9 +175,10 @@ export function DiscountsTable({
           Status:
           <select
             value={status}
-            onChange={(event) =>
-              setStatus(event.target.value as DiscountStatusFilter)
-            }
+            onChange={(event) => {
+              setStatus(event.target.value as DiscountStatusFilter);
+              table.setPage(0);
+            }}
             aria-label="Filter by status"
             className="cursor-pointer rounded-lg bg-transparent py-1 font-medium text-foreground outline-none"
           >
@@ -181,7 +190,7 @@ export function DiscountsTable({
           </select>
         </label>
       </div>
-      <div className="overflow-x-auto">
+      <DataTableFrame bare table={table} total={visible.length}>
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="border-b border-border text-muted">
@@ -202,7 +211,7 @@ export function DiscountsTable({
                 </td>
               </tr>
             )}
-            {visible.map((record) => {
+            {table.pageRows(visible).map((record) => {
               const state = getDiscountStatus(record);
               const name = record.subtitle || record.title;
               const amount = getDiscountAmountLabel(record, formatMoney);
@@ -268,7 +277,7 @@ export function DiscountsTable({
             })}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { orderColumns } from "@/components/dashboard/data-table/columns";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Download01Icon,
@@ -9,11 +10,11 @@ import {
 
 import {
   DataTableColgroup,
+  DataTableFrame,
   DataTableHeadCell,
   DataTableSettingsCell,
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
-import type { DataTableColumn } from "@/components/dashboard/data-table/data-table.types";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { useState } from "react";
 import { ProductDescription } from "@/components/ProductDescription";
@@ -363,17 +364,6 @@ function OrderDetailDrawer({
   );
 }
 
-const orderColumns: DataTableColumn[] = [
-  { id: "date", label: "Date", width: 150 },
-  { id: "status", label: "Status", width: 120 },
-  { id: "customer", label: "Customer", width: 200 },
-  { id: "source", label: "Source", width: 160 },
-  { id: "city", label: "City", width: 130 },
-  { id: "country", label: "Country", width: 130 },
-  { id: "product", label: "Product", width: 220 },
-  { id: "revenue", label: "Revenue", width: 120, align: "right" },
-];
-
 export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
   const timeZone = useTimeZone();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -392,7 +382,7 @@ export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
 
   return (
     <>
-      <div className={`${dashboardCardClass} mt-6 overflow-x-auto`}>
+      <DataTableFrame table={table} total={orders.length} className="mt-6">
         <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -408,7 +398,7 @@ export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
             </tr>
           </thead>
           <tbody>
-            {orders.map((order) => (
+            {table.pageRows(orders).map((order) => (
               <tr
                 key={order.id}
                 className="group/row cursor-pointer border-b border-border transition last:border-0 hover:bg-[#fafafd]"
@@ -476,7 +466,7 @@ export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
             ))}
           </tbody>
         </table>
-      </div>
+      </DataTableFrame>
 
       {selected && (
         <OrderDetailDrawer

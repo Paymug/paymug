@@ -3,6 +3,7 @@ import {
   ArrowLeft02Icon,
 } from "@hugeicons/core-free-icons";
 import Link from "next/link";
+import { PagedDataTable } from "@/components/dashboard/data-table/DataTableParts";
 import {
   dashboardButtonBaseClass,
   dashboardCardClass,
@@ -74,8 +75,11 @@ export default async function AbandonmentPage() {
           </Link>
         </div>
       ) : (
-        <div className={`${dashboardCardClass} mt-6 overflow-x-auto`}>
-          <table className="w-full min-w-[760px] text-left text-sm">
+        <PagedDataTable
+          tableId="abandonment"
+          className="mt-6"
+          tableClassName="w-full min-w-[760px] text-left text-sm"
+          head={
             <thead>
               <tr className="border-b border-border text-sm text-muted">
                 <th className="px-4 py-3 font-medium">Date</th>
@@ -85,8 +89,8 @@ export default async function AbandonmentPage() {
                 <th className="px-4 py-3 font-medium">Updates</th>
               </tr>
             </thead>
-            <tbody>
-              {responses.map((response) => (
+          }
+          rows={responses.map((response) => (
                 <tr
                   key={response.id}
                   className="border-b border-border last:border-0 align-top"
@@ -122,9 +126,7 @@ export default async function AbandonmentPage() {
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
-        </div>
+        />
       )}
     </div>
   );

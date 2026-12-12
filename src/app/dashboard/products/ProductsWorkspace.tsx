@@ -1,4 +1,5 @@
 "use client";
+import { productColumns } from "@/components/dashboard/data-table/columns";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   SquareArrowUpRightIcon,
@@ -6,11 +7,11 @@ import {
 
 import {
   DataTableColgroup,
+  DataTableFrame,
   DataTableHeadCell,
   DataTableSettingsCell,
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
-import type { DataTableColumn } from "@/components/dashboard/data-table/data-table.types";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import Link from "next/link";
 import {
@@ -31,15 +32,6 @@ function formatConversion(conversion: number | null | undefined): string {
   if (conversion === null || conversion === undefined) return "";
   return `${(conversion * 100).toFixed(1)}%`;
 }
-
-const productColumns: DataTableColumn[] = [
-  { id: "name", label: "Name", width: 260 },
-  { id: "price", label: "Price", width: 120 },
-  { id: "status", label: "Status", width: 130 },
-  { id: "sales", label: "Sales", width: 100 },
-  { id: "revenue", label: "Revenue", width: 130 },
-  { id: "conversion", label: "Conversion", width: 130 },
-];
 
 export function ProductsWorkspace({
   products,
@@ -114,7 +106,7 @@ export function ProductsWorkspace({
           </Link>
         </div>
       ) : (
-        <div className={`${dashboardCardClass} mt-6 overflow-x-auto`}>
+        <DataTableFrame table={table} total={products.length} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
             <DataTableColgroup table={table} />
             <thead>
@@ -141,7 +133,7 @@ export function ProductsWorkspace({
               </tr>
             </thead>
             <tbody>
-              {products.map((product, index) => (
+              {table.pageRows(products).map((product, index) => (
                 <tr
                   key={product.id}
                   className={`group group/row border-b border-border last:border-0 ${
@@ -178,7 +170,7 @@ export function ProductsWorkspace({
                           onChange={(event) =>
                             selection.toggle(
                               product.id,
-                              index,
+                              table.pageOffset(products.length) + index,
                               (event.nativeEvent as MouseEvent).shiftKey
                             )
                           }
@@ -265,7 +257,7 @@ export function ProductsWorkspace({
               ))}
             </tbody>
           </table>
-        </div>
+        </DataTableFrame>
       )}
     </>
   );

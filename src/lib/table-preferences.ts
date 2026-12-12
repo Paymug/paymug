@@ -23,7 +23,11 @@ function sanitizePreference(value: unknown): TablePreference {
       widths[id] = Math.round(width);
     }
   }
-  return { hidden, widths };
+  const pageSize =
+    typeof input.pageSize === "number" && Number.isFinite(input.pageSize)
+      ? Math.round(input.pageSize)
+      : undefined;
+  return pageSize ? { hidden, widths, pageSize } : { hidden, widths };
 }
 
 export async function getTablePreferences(

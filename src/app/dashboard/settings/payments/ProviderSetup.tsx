@@ -1,8 +1,10 @@
 "use client";
 
+import { isRemembered, useRemembered } from "@/lib/page-memory";
+import { ListSkeleton } from "@/components/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Spinner } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import type { PluginProvider, ProviderSetupProps } from "./page.types";
 import { PluginConnectionCard } from "./PluginConnectionCard";
 import { PluginSettingsForm } from "./PluginSettingsForm";
@@ -14,8 +16,13 @@ import { fetchPaymentProvider } from "./payment-provider.utils";
 export function ProviderSetup({ id, name }: ProviderSetupProps) {
   const router = useRouter();
   const builtIn = id === "paypal" || id === "stripe";
-  const [plugin, setPlugin] = useState<PluginProvider>();
-  const [loading, setLoading] = useState(!builtIn);
+  const [plugin, setPlugin] = useRemembered<PluginProvider | undefined>(
+    `payment-plugin:${id}`,
+    undefined,
+  );
+  const [loading, setLoading] = useState(
+    () => !builtIn && !isRemembered(`payment-plugin:${id}`),
+  );
   const [error, setError] = useState<string | null>(null);
   // PayPal and Stripe report their own status from their cards.
   const [connected, setConnected] = useState({ sandbox: false, live: false });
@@ -31,7 +38,7 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
   const loadPlugin = useCallback(async () => {
     const data = await fetchPaymentProvider();
     setPlugin(data.plugins?.find((item) => item.id === id));
-  }, [id]);
+  }, [id, setPlugin]);
 
   useEffect(() => {
     if (builtIn) return;
@@ -53,8 +60,8 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-20 text-muted">
-        <Spinner className="mr-2 h-5 w-5" /> Loading…
+      <div className="pt-6">
+        <ListSkeleton />
       </div>
     );
   }

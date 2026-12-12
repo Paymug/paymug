@@ -1,5 +1,7 @@
 "use client";
 
+import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
+import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dashboardCardClass } from "@/components/dashboard/dashboard.styles";
@@ -10,7 +12,10 @@ import { formatMoney } from "@/lib/format";
 import { formatOrderListDate } from "../orders/orders.utils";
 import type { InvoicesWorkspaceProps } from "./invoices.types";
 
+const noColumns: never[] = [];
+
 export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
+  const table = useDataTable("invoices", noColumns);
   const timeZone = useTimeZone();
   const router = useRouter();
   const create = (
@@ -30,7 +35,7 @@ export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
       ) : (
         <>
           <div className="flex justify-end">{create}</div>
-          <div className={`${dashboardCardClass} overflow-x-auto`}>
+          <DataTableFrame table={table} total={invoices.length}>
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-[#9a9aaf]">
                 <tr className="border-b border-[#ececf1]">
@@ -42,7 +47,7 @@ export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
                 </tr>
               </thead>
               <tbody>
-                {invoices.map((invoice) => (
+                {table.pageRows(invoices).map((invoice) => (
                   <tr
                     key={invoice.id}
                     onClick={() => router.push(`/dashboard/invoices/${invoice.id}`)}
@@ -78,7 +83,7 @@ export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </DataTableFrame>
         </>
       )}
     </div>
