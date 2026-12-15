@@ -13,6 +13,7 @@ import {
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
+import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
 import Link from "next/link";
 import {
   dashboardButtonBaseClass,
@@ -38,14 +39,18 @@ export function ProductsWorkspace({
   environment,
   performance,
   currency,
+  page,
+  total,
 }: ProductsWorkspaceProps) {
+  const server = useUrlPaging(page);
   const table = useDataTable("products", productColumns, {
+    server,
     leadingWidth: 80,
     trailingWidth: 96,
   });
   const selection = useRowSelection(products.map((product) => product.id));
   const stats = [
-    { label: "Products", value: products.length.toLocaleString() },
+    { label: "Products", value: total.toLocaleString() },
     { label: "Sales", value: performance.totals.sales.toLocaleString() },
     {
       label: "Revenue",
@@ -106,7 +111,7 @@ export function ProductsWorkspace({
           </Link>
         </div>
       ) : (
-        <DataTableFrame table={table} total={products.length} className="mt-6">
+        <DataTableFrame table={table} total={total} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
             <DataTableColgroup table={table} />
             <thead>
@@ -133,7 +138,7 @@ export function ProductsWorkspace({
               </tr>
             </thead>
             <tbody>
-              {table.pageRows(products).map((product, index) => (
+              {products.map((product, index) => (
                 <tr
                   key={product.id}
                   className={`group group/row border-b border-border last:border-0 ${
@@ -170,7 +175,7 @@ export function ProductsWorkspace({
                           onChange={(event) =>
                             selection.toggle(
                               product.id,
-                              table.pageOffset(products.length) + index,
+                              index,
                               (event.nativeEvent as MouseEvent).shiftKey
                             )
                           }

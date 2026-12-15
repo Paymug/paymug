@@ -1,6 +1,7 @@
 import type { PayPalMode } from "@/lib/types";
 import type { ReactNode } from "react";
-import type { PluginSettingField } from "@paymug/plugin-sdk";
+import type { PluginSettingField, TypicalFee } from "@paymug/plugin-sdk";
+import type { ProviderFee } from "@/lib/product-pricing.types";
 import type {
   CountryRule,
   PaymentMethodOption,
@@ -87,6 +88,8 @@ export interface PluginProviderStatus {
   optionalEnvVars: string[];
   requiredEnvVars: string[];
   missingEnvVars: string[];
+  canSetupWebhook: boolean;
+  webhookSecretSaved: boolean;
   webhookUrl: string;
 }
 
@@ -115,6 +118,9 @@ export interface PluginConnectionCardProps {
   setupSteps: string[];
   /** Set to offer a webhook test for this plugin. Sandbox only. */
   testPluginId?: string;
+  pluginId: string;
+  mode: "sandbox" | "live";
+  onSaved(): Promise<void>;
 }
 
 export interface PluginSettingsFormProps {
@@ -125,4 +131,17 @@ export interface PluginSettingsFormProps {
 export interface ProviderSetupProps {
   id: string;
   name: string;
+}
+
+export interface TransactionFeeFormProps {
+  id: string;
+  name: string;
+}
+
+export interface ProviderFeeResponse {
+  /** Unset when the provider follows the store fee. */
+  fee?: ProviderFee;
+  typical?: TypicalFee;
+  currency: string;
+  error?: string;
 }

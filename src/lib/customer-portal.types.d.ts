@@ -1,3 +1,4 @@
+import type { ProviderFee } from "./product-pricing.types";
 import type { ProductFile } from "./product-files.types";
 import type { Order } from "./types";
 import type { LicenseAuthorityActivation } from "./app-license.types";
@@ -25,6 +26,8 @@ export interface CustomerPortalSeatAddOn {
   paypalClientId?: string;
   stripeEnabled: boolean;
   mode: "sandbox" | "live";
+  providerFees: Record<string, ProviderFee>;
+  methodOrder: string[];
   label: string;
   tiers: ProductExtraSeatTier[];
   /** Extra seats the license already has. */

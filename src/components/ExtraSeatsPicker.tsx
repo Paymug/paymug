@@ -12,6 +12,7 @@ import {
   extraSeatsCustomKey,
   maxExtraSeats,
 } from "@/lib/extra-seats";
+import { useCheckoutNavigation } from "./checkout-updating.utils";
 import type { ExtraSeatsPickerProps } from "./ExtraSeatsPicker.types";
 
 const buttonClass =
@@ -27,6 +28,7 @@ export function ExtraSeatsPicker({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const navigate = useCheckoutNavigation();
   const [draft, setDraft] = useState(String(extraSeats));
 
   function commit(value: number) {
@@ -41,17 +43,18 @@ export function ExtraSeatsPicker({
     const queryKey = `[custom][${extraSeatsCustomKey}]`;
     if (next > 0) params.set(queryKey, String(next));
     else params.delete(queryKey);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    navigate(() =>
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false }),
+    );
   }
 
   return (
-    <div className="flex flex-col gap-1">
-
+    <div className="flex flex-1 items-center justify-between gap-3">
       <label htmlFor="extra-seats" className="text-muted">
         {label || defaultExtraSeatLabel}
       </label>
 
-      <div className="flex items-center gap-1">
+      <div className="flex h-2.5 items-center gap-1">
         <button
           type="button"
           aria-label="Remove an extra seat"

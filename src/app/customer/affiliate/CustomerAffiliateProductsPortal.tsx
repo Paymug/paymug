@@ -71,8 +71,8 @@ export function CustomerAffiliateProductsPortal({
             <Link href={modePath(mode, "/customer/affiliate")} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#8a6800]">Open overview <HugeiconsIcon icon={ArrowRight02Icon} size={15} /></Link>
           </div>
         ) : program.products.length ? (
-          <div className="rounded-2xl border border-[#e8e8ee] bg-white">
-            <DataTableFrame bare table={table} total={program.products.length}>
+          <div>
+            <DataTableFrame table={table} total={program.products.length}>
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead>
                 <tr className="border-b border-[#e8e8ee] bg-[#fafafd] text-[#85859d]">

@@ -1,5 +1,8 @@
 import "server-only";
 
+import { getProviderFees } from "@/lib/payment-fees";
+import type { ProviderFee } from "@/lib/product-pricing.types";
+
 import { isInvoiceOrder } from "./invoice-order.utils";
 import { listCheckoutMethods } from "./payment-methods";
 import { desc, sql } from "drizzle-orm";
@@ -81,7 +84,13 @@ export async function getCustomerPortalData(
   // Payment setup for orders that can buy more seats, keyed by order id.
   const paymentByOrderId = new Map<
     string,
-    { paypalClientId?: string; stripeEnabled: boolean; mode: "sandbox" | "live" }
+    {
+      paypalClientId?: string;
+      stripeEnabled: boolean;
+      mode: "sandbox" | "live";
+      providerFees: Record<string, ProviderFee>;
+      methodOrder: string[];
+    }
   >();
   await Promise.all(
     orderRows.map(async (order) => {
@@ -107,6 +116,12 @@ export async function getCustomerPortalData(
         paypalClientId: paypal?.clientId,
         stripeEnabled: Boolean(stripe),
         mode: paypal?.mode || stripe?.mode || product.environment,
+        methodOrder: methods,
+        providerFees: await getProviderFees(
+          store.id,
+          methods,
+          product.environment,
+        ),
       });
     }),
   );

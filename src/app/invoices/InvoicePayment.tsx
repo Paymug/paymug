@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { openCheckout } from "@/components/plugin-checkout-button.utils";
 import { Alert, Button } from "@/components/ui";
+import { CardForm } from "@/components/CardForm";
+import type { CardFormCheckout } from "@/components/card-form.types";
 import { formatMoney } from "@/lib/format";
 import type {
   InvoiceCheckout,
@@ -27,6 +29,7 @@ export function InvoicePayment({
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [card, setCard] = useState<{ form: CardFormCheckout; pageUrl: string }>();
   const amount = formatMoney(selected.charge.amount, selected.charge.currency);
 
   async function pay() {
@@ -44,7 +47,11 @@ export function InvoicePayment({
       if (!response.ok || !data.checkoutUrl) {
         throw new Error(data.error || "Could not start payment");
       }
-      openCheckout({ checkoutUrl: data.checkoutUrl, fields: data.fields });
+      if (data.embed) {
+        setCard({ form: data.embed, pageUrl: data.checkoutUrl });
+      } else {
+        openCheckout({ checkoutUrl: data.checkoutUrl, fields: data.fields });
+      }
     } catch (payError) {
       setError(
         payError instanceof Error ? payError.message : "Could not start payment",
@@ -97,6 +104,15 @@ export function InvoicePayment({
         <div className="mt-3">
           <Alert>{error}</Alert>
         </div>
+      )}
+      {card && (
+        <CardForm
+          {...card}
+          onClose={() => {
+            setCard(undefined);
+            setLoading(false);
+          }}
+        />
       )}
     </section>
   );

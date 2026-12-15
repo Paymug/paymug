@@ -1,4 +1,5 @@
 import { Alert } from "@/components/ui";
+import { PluginWebhookSetup } from "./PluginWebhookSetup";
 import { PluginWebhookTest } from "./PluginWebhookTest";
 import type { PluginConnectionCardProps } from "./page.types";
 
@@ -6,6 +7,9 @@ export function PluginConnectionCard({
   status,
   setupSteps,
   testPluginId,
+  pluginId,
+  mode,
+  onSaved,
 }: PluginConnectionCardProps) {
   return (
     <div className="space-y-3 text-sm">
@@ -41,6 +45,14 @@ export function PluginConnectionCard({
             <li key={step}>{step}</li>
           ))}
         </ol>
+      )}
+      {status.canSetupWebhook && (
+        <PluginWebhookSetup
+          pluginId={pluginId}
+          mode={mode}
+          status={status}
+          onSaved={onSaved}
+        />
       )}
       {testPluginId && <PluginWebhookTest pluginId={testPluginId} />}
     </div>

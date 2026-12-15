@@ -5,6 +5,7 @@ import type { PayPalMode } from "@/lib/types";
 
 export interface DashboardEnvironmentSwitchProps {
   environment: PayPalMode;
+  storeUrl?: string;
   availability: PayPalEnvironmentAvailability;
 }
 

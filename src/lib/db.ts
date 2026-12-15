@@ -342,6 +342,7 @@ function rowToOrder(row: typeof ordersTable.$inferSelect): Order {
     stripeCheckoutSessionId: row.stripeCheckoutSessionId ?? undefined,
     stripePaymentIntentId: row.stripePaymentIntentId ?? undefined,
     gateway: row.gateway,
+    providerPaymentId: row.providerPaymentId ?? undefined,
     variantId: row.variantId ?? undefined,
     variantName: row.variantName ?? undefined,
     createdAt: row.createdAt,
@@ -1092,6 +1093,7 @@ export async function createOrder(order: Order): Promise<Order> {
     stripeCheckoutSessionId: order.stripeCheckoutSessionId ?? null,
     stripePaymentIntentId: order.stripePaymentIntentId ?? null,
     gateway: order.gateway,
+    providerPaymentId: order.providerPaymentId ?? null,
     variantId: order.variantId ?? null,
     variantName: order.variantName ?? null,
     createdAt: order.createdAt,
@@ -1158,6 +1160,9 @@ export async function updateOrder(
         ? { stripePaymentIntentId: patch.stripePaymentIntentId ?? null }
         : {}),
       ...(patch.gateway !== undefined ? { gateway: patch.gateway } : {}),
+      ...(patch.providerPaymentId !== undefined
+        ? { providerPaymentId: patch.providerPaymentId ?? null }
+        : {}),
       ...(patch.paidAt !== undefined ? { paidAt: patch.paidAt ?? null } : {}),
       ...(patch.paymentFailureDetails !== undefined
         ? { paymentFailureDetails: patch.paymentFailureDetails ?? null }

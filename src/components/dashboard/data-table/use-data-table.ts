@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TablePreference } from "@/lib/table-preferences.types";
 import { useInitialTablePreferences } from "./TablePreferencesProvider";
-import type { DataTableColumn } from "./data-table.types";
+import type { DataTableColumn, ServerPaging } from "./data-table.types";
+import {
+  dataTablePageSizes,
+  defaultPageSize,
+} from "@/lib/table-page.utils";
 
 const defaultMinColumnWidth = 60;
 // Latest choices per table; the layout's copy is not reloaded between pages.
 const changed = new Map<string, TablePreference>();
-export const dataTablePageSizes = [10, 25, 50, 100];
-const defaultPageSize = 25;
 
 interface DataTableOptions {
   /** Width of a fixed column rendered before the managed columns (px). */
@@ -18,12 +20,19 @@ interface DataTableOptions {
   trailingWidth?: number;
   /** Keep settings in this browser, for pages without a merchant session. */
   local?: boolean;
+  /** Set when `pageRows` receives only the rows of the page on screen. */
+  server?: ServerPaging;
 }
 
 export function useDataTable(
   tableId: string,
   columns: DataTableColumn[],
-  { leadingWidth = 0, trailingWidth = 48, local = false }: DataTableOptions = {},
+  {
+    leadingWidth = 0,
+    trailingWidth = 48,
+    local = false,
+    server,
+  }: DataTableOptions = {},
 ) {
   const loaded = useInitialTablePreferences()[tableId];
   const initial = changed.get(tableId) ?? loaded;
@@ -34,11 +43,14 @@ export function useDataTable(
   const [pageSize, setPageSizeState] = useState(
     initial?.pageSize ?? defaultPageSize,
   );
-  const [page, setPage] = useState(0);
+  const [localPage, setLocalPage] = useState(0);
+  const page = server ? server.page : localPage;
+  const setPage = (next: number) =>
+    server ? server.load(next) : setLocalPage(next);
   const latest = useRef<TablePreference>({ hidden, widths, pageSize });
 
   const persist = useCallback(
-    (changes: Partial<TablePreference>) => {
+    async (changes: Partial<TablePreference>) => {
       const next = { ...latest.current, ...changes };
       latest.current = next;
       changed.set(tableId, next);
@@ -46,7 +58,7 @@ export function useDataTable(
         window.localStorage.setItem(`table:${tableId}`, JSON.stringify(next));
         return;
       }
-      void fetch("/api/table-preferences", {
+      await fetch("/api/table-preferences", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tableId, ...next }),
@@ -95,7 +107,7 @@ export function useDataTable(
           : hidden;
       if (next === hidden) return;
       setHidden(next);
-      persist({ hidden: next });
+      void persist({ hidden: next });
     },
     [columns.length, hidden, persist],
   );
@@ -103,7 +115,7 @@ export function useDataTable(
   const resetColumns = useCallback(() => {
     setHidden([]);
     setWidths({});
-    persist({ hidden: [], widths: {} });
+    void persist({ hidden: [], widths: {} });
   }, [persist]);
 
   const previewWidth = useCallback((id: string, width: number) => {
@@ -115,17 +127,16 @@ export function useDataTable(
   }, []);
 
   const commitWidths = useCallback(() => {
-    persist({});
+    void persist({});
   }, [persist]);
 
-  const setPageSize = useCallback(
-    (size: number) => {
-      setPageSizeState(size);
-      setPage(0);
-      persist({ pageSize: size });
-    },
-    [persist],
-  );
+  async function setPageSize(size: number) {
+    setPageSizeState(size);
+    if (!server) setLocalPage(0);
+    // The server reads the saved size, so save before asking for rows.
+    await persist({ pageSize: size });
+    server?.load(0, true);
+  }
 
   /** Keeps the page in range when the number of rows shrinks. */
   const getPage = useCallback(
@@ -142,10 +153,11 @@ export function useDataTable(
 
   const pageRows = useCallback(
     <Row>(rows: Row[]) => {
+      if (server) return rows;
       const start = getPage(rows.length) * pageSize;
       return rows.slice(start, start + pageSize);
     },
-    [getPage, pageSize],
+    [getPage, pageSize, server],
   );
 
   const tableStyle = useMemo(
@@ -178,6 +190,7 @@ export function useDataTable(
     pageOffset,
     setPage,
     pageRows,
+    loading: server?.loading ?? false,
   };
 }
 

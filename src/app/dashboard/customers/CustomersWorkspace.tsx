@@ -9,6 +9,7 @@ import {
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
+import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
 import { useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
 import {
@@ -23,7 +24,6 @@ import { formatMoney } from "@/lib/format";
 import { CustomerActionsMenu } from "./CustomerActionsMenu";
 import { CustomerDetailsDrawer } from "./CustomerDetailsDrawer";
 import { useTimeZone } from "@/components/dashboard/TimeZoneProvider";
-import { toWallClockIso } from "@/lib/timezone";
 import { formatCustomerDate } from "./customers.utils";
 import type {
   CustomerSummary,
@@ -32,22 +32,19 @@ import type {
 
 export function CustomersWorkspace({
   customers,
-  range,
+  page,
+  stats,
 }: CustomersWorkspaceProps) {
   const timeZone = useTimeZone();
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary>();
-  const table = useDataTable("customers", customerColumns);
-  const totalCustomers = customers.length;
-  const newCustomers = customers.filter((customer) => {
-    const firstSeen = toWallClockIso(customer.firstSeen, timeZone).slice(0, 10);
-    return firstSeen >= range.startDate && firstSeen <= range.endDate;
-  }).length;
-  const returningCustomers = customers.filter(
-    (customer) => customer.isReturning,
-  ).length;
+  const server = useUrlPaging(page);
+  const table = useDataTable("customers", customerColumns, { server });
+  const totalCustomers = stats.total;
+  const newCustomers = stats.new;
+  const returningCustomers = stats.returning;
   const returnRate =
     totalCustomers > 0 ? (returningCustomers / totalCustomers) * 100 : 0;
-  const stats = [
+  const tiles = [
     { label: "Total customers", value: totalCustomers.toLocaleString() },
     { label: "New customers", value: newCustomers.toLocaleString() },
     {
@@ -68,7 +65,7 @@ export function CustomersWorkspace({
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stats.map((stat) => (
+        {tiles.map((stat) => (
           <div key={stat.label} className={`${dashboardCardClass} px-5 py-4`}>
             <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
             <p className="mt-1 text-xs text-muted">{stat.label}</p>
@@ -84,7 +81,7 @@ export function CustomersWorkspace({
           </p>
         </div>
       ) : (
-        <DataTableFrame table={table} total={customers.length} className="mt-6">
+        <DataTableFrame table={table} total={stats.total} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -100,7 +97,7 @@ export function CustomersWorkspace({
             </tr>
           </thead>
             <tbody>
-              {table.pageRows(customers).map((customer) => (
+              {customers.map((customer) => (
                 <tr
                   key={customer.email}
                   onClick={() => setSelectedCustomer(customer)}

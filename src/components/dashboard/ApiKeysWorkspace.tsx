@@ -253,9 +253,11 @@ export function ApiKeysWorkspace() {
 
       {!formOpen && error && <div className="mt-3"><Alert>{error}</Alert></div>}
 
-      <div className={`${dashboardCardClass} mt-3`}>
+      <div
+        className={`mt-3 ${!loading && keys.length === 0 ? dashboardCardClass : ""}`}
+      >
         {loading ? (
-          <TableSkeleton bare tableId="api-keys" columns={apiKeyColumns} minWidth={800} rows={3} />
+          <TableSkeleton stickyActions tableId="api-keys" columns={apiKeyColumns} minWidth={800} rows={3} />
         ) : keys.length === 0 ? (
           <div className="flex min-h-56 items-center justify-center p-8 text-center">
             <div className="max-w-sm">
@@ -267,7 +269,7 @@ export function ApiKeysWorkspace() {
             </div>
           </div>
         ) : (
-          <DataTableFrame bare table={keysTable} total={keys.length}>
+          <DataTableFrame stickyActions table={keysTable} total={keys.length}>
             <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">

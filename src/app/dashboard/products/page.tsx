@@ -3,6 +3,7 @@ import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import { getSessionUser } from "@/lib/auth";
 import { listOrderMetricsByUser, listProductsByUser } from "@/lib/db";
 import { getStoreById } from "@/lib/stores";
+import { getTablePage } from "@/lib/table-preferences";
 import { getUtcQueryRange, shiftToWallClock } from "@/lib/timezone";
 import { listVisitorEvents } from "@/lib/visitor-analytics";
 import {
@@ -17,7 +18,7 @@ import { buildProductPerformance } from "./products-page.utils";
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<DashboardOverviewSearchParams>;
+  searchParams: Promise<DashboardOverviewSearchParams & { page?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) return null;
@@ -59,10 +60,19 @@ export default async function ProductsPage({
     endDate: filter.endDate,
   });
 
+  const paged = await getTablePage(
+    user.id,
+    "products",
+    products,
+    (await searchParams).page,
+  );
+
   return (
     <div className={dashboardPageClass}>
       <ProductsWorkspace
-        products={products}
+        products={paged.rows}
+        page={paged.page}
+        total={paged.total}
         environment={user.environment}
         performance={performance}
         currency={store.currency}

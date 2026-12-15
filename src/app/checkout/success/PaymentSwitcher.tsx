@@ -2,9 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  paymentLogos,
+  PaymentMethodLogo,
   paymentMethodPhrase,
 } from "@/app/buy/[productId]/PaymentMethodLabel";
 import { startPayPalSubscriptionCheckout } from "@/app/buy/[productId]/checkout-client.utils";
@@ -36,13 +35,10 @@ export function PaymentSwitcher({
         ...(options.paypalClientId ? [{ value: "paypal", label: "PayPal" }] : []),
         ...(options.stripe ? [{ value: "stripe", label: "Stripe" }] : []),
         ...options.plugins.map(({ id, name }) => ({ value: id, label: name })),
-      ].map((method) => {
-        const logo = paymentLogos[method.value];
-        return {
-          ...method,
-          icon: logo && <HugeiconsIcon icon={logo} size={18} aria-hidden />,
-        };
-      })
+      ].map((method) => ({
+        ...method,
+        icon: <PaymentMethodLogo id={method.value} size={18} />,
+      }))
     : [];
   const current = methods.some((method) => method.value === options?.current)
     ? options!.current

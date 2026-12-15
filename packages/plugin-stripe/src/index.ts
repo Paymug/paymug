@@ -19,6 +19,7 @@ const env = (mode: "sandbox" | "live") => ({
 export default defineBuiltInPaymentProvider({
   id: "stripe",
   name: "Stripe",
+  typicalFee: { percent: 290, fixed: 30, currency: "USD" },
   env: { sandbox: env("sandbox"), live: env("live") },
   allowedHosts: ["api.stripe.com"],
 });

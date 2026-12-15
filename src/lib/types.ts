@@ -263,6 +263,7 @@ export interface Order {
   stripeCheckoutSessionId?: string;
   stripePaymentIntentId?: string;
   gateway: OrderGateway;
+  providerPaymentId?: string;
   createdAt: string;
   paidAt?: string;
   paymentFailureDetails?: string | null;

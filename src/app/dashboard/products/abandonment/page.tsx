@@ -15,9 +15,14 @@ import { listAbandonmentResponses } from "@/lib/abandonment-responses";
 import { getSessionUser } from "@/lib/auth";
 import { listProductsByUser } from "@/lib/db";
 import { getStoreById } from "@/lib/stores";
+import { getTablePage } from "@/lib/table-preferences";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
 
-export default async function AbandonmentPage() {
+export default async function AbandonmentPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) return null;
   const store = await getStoreById(user.activeStoreId, user.id, user.environment);
@@ -31,6 +36,12 @@ export default async function AbandonmentPage() {
     }),
     listProductsByUser(user.id, store.id, user.environment),
   ]);
+  const { rows, page, total } = await getTablePage(
+    user.id,
+    "abandonment",
+    responses,
+    (await searchParams).page,
+  );
   const productNames = new Map(
     products.map((product) => [product.id, product.name]),
   );
@@ -90,7 +101,9 @@ export default async function AbandonmentPage() {
               </tr>
             </thead>
           }
-          rows={responses.map((response) => (
+          page={page}
+          total={total}
+          rows={rows.map((response) => (
                 <tr
                   key={response.id}
                   className="border-b border-border last:border-0 align-top"

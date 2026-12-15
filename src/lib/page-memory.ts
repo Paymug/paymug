@@ -10,6 +10,14 @@ export function isRemembered(key: string) {
   return memory.has(key);
 }
 
+export function recall<T>(key: string) {
+  return memory.get(key) as T | undefined;
+}
+
+export function remember(key: string, value: unknown) {
+  memory.set(key, value);
+}
+
 export function forgetAll() {
   memory.clear();
 }

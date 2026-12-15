@@ -316,13 +316,13 @@ export function WebhooksWorkspace() {
           Request payload, HTTP status, and response from each endpoint.
         </p>
       </div>
-      <div className={dashboardCardClass}>
+      <div className={deliveries.length === 0 ? dashboardCardClass : ""}>
         {deliveries.length === 0 ? (
           <p className="p-8 text-center text-sm text-muted">
             No events have been delivered yet.
           </p>
         ) : (
-          <DataTableFrame bare table={deliveriesTable} total={deliveries.length}>
+          <DataTableFrame stickyActions table={deliveriesTable} total={deliveries.length}>
             <table className="w-full min-w-[960px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">

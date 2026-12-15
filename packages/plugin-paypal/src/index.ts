@@ -19,6 +19,7 @@ const env = (mode: "sandbox" | "live") => ({
 export default defineBuiltInPaymentProvider({
   id: "paypal",
   name: "PayPal",
+  typicalFee: { percent: 349, fixed: 49, currency: "USD" },
   env: { sandbox: env("sandbox"), live: env("live") },
   allowedHosts: ["api-m.paypal.com", "api-m.sandbox.paypal.com"],
 });

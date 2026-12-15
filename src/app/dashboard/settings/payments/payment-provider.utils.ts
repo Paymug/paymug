@@ -1,4 +1,7 @@
-import type { PaymentProviderResponse } from "./page.types";
+import type {
+  PaymentProviderResponse,
+  ProviderFeeResponse,
+} from "./page.types";
 
 export async function fetchPaymentProvider(): Promise<PaymentProviderResponse> {
   const response = await fetch("/api/payments/provider");
@@ -36,4 +39,15 @@ export async function savePluginSettings(
     const data = (await response.json()) as { error?: string };
     throw new Error(data.error || "Could not save");
   }
+}
+
+export async function fetchProviderFee(
+  providerId: string
+): Promise<ProviderFeeResponse> {
+  const response = await fetch(
+    `/api/payments/plugins/${encodeURIComponent(providerId)}/settings`
+  );
+  const data = (await response.json()) as ProviderFeeResponse;
+  if (!response.ok) throw new Error(data.error || "Could not load the fee");
+  return data;
 }

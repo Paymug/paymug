@@ -8,7 +8,11 @@ import type {
 import { readEnvValue } from "@/lib/payment-credentials";
 import type { PayPalMode } from "@/lib/types";
 import { getPlugin } from "./registry";
-import { getPluginSettings, missingPluginSettings } from "./settings";
+import {
+  getPluginSettings,
+  missingPluginSettings,
+  readWebhookSecret,
+} from "./settings";
 import { modePath } from "../store-mode.utils";
 
 async function readPluginEnv(plugin: PaymentProviderPlugin, mode: PayPalMode) {
@@ -22,8 +26,24 @@ async function readPluginEnv(plugin: PaymentProviderPlugin, mode: PayPalMode) {
   for (const [key, value] of entries) {
     if (value) env[key] = value;
   }
+  // An environment variable wins over the saved secret.
+  const secretKey =
+    !plugin.builtIn && plugin.setupWebhook ? webhook[0] : undefined;
+  let webhookSecretSaved = false;
+  if (secretKey && !env[secretKey]) {
+    const saved = await readWebhookSecret(plugin.id, mode);
+    if (saved) {
+      env[secretKey] = saved;
+      webhookSecretSaved = true;
+    }
+  }
   return {
     env,
+    webhookSecretSaved,
+    canSetupWebhook:
+      Boolean(secretKey) &&
+      (webhookSecretSaved || !env[secretKey as string]) &&
+      required.every((key) => env[key]),
     missing: required.filter((key) => !env[key]),
     missingWebhook: webhook.filter((key) => !env[key]),
   };
@@ -61,10 +81,11 @@ export async function getPluginStatus(
   mode: PayPalMode,
   storeId?: string,
 ) {
-  const [{ missing, missingWebhook }, settings] = await Promise.all([
+  const [env, settings] = await Promise.all([
     readPluginEnv(plugin, mode),
     getPluginSettings(plugin, storeId, mode),
   ]);
+  const { missing, missingWebhook, webhookSecretSaved, canSetupWebhook } = env;
   const missingSettings = missingPluginSettings(plugin, settings);
   return {
     envReady: missing.length === 0,
@@ -73,6 +94,8 @@ export async function getPluginStatus(
     requiredEnvVars: [...plugin.env[mode].required, ...plugin.env[mode].webhook],
     missingEnvVars: [...missing, ...missingWebhook],
     missingSettings,
+    canSetupWebhook,
+    webhookSecretSaved,
     optionalEnvVars: plugin.env[mode].optional || [],
   };
 }

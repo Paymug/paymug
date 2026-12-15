@@ -22,6 +22,7 @@ import {
   formatLicenseUpdatePeriodLabel,
   isPerpetualLicenseProduct,
 } from "@/lib/license-entitlements";
+import { getProviderFees } from "@/lib/payment-fees";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getStoreById } from "@/lib/stores";
 import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
@@ -157,12 +158,25 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
         product.storeId,
       )
     : undefined;
-  const pluginProviders = await listCheckoutPlugins(
+  const providerFees = await getProviderFees(
+    product.storeId,
     methods,
-    product,
-    calculateCheckoutPricing(product, 0, checkoutPrice).total,
+    product.environment,
   );
-  const initialPricing = calculateCheckoutPricing(product, 0, checkoutPrice);
+  const totalWith = (method: string) =>
+    calculateCheckoutPricing(product, 0, checkoutPrice, providerFees[method])
+      .total;
+  const pluginProviders = await listCheckoutPlugins(methods, product, totalWith);
+  const offered = [
+    ...(paypal ? ["paypal"] : []),
+    ...(stripe ? ["stripe"] : []),
+    ...pluginProviders.map((provider) => provider.id),
+  ];
+  // The button names the total of the method picked at the start.
+  const first = methods.find((method) => offered.includes(method));
+  const startPrice = first
+    ? totalWith(first)
+    : calculateCheckoutPricing(product, 0, checkoutPrice).total;
   const isSandbox = product.environment === "sandbox";
   const perpetualLicense = isPerpetualLicenseProduct(product);
   const priceSuffix = perpetualLicense ? "" : formatProductPriceSuffix(product);
@@ -309,7 +323,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
 
           <PaymentSheet
             title={product.name}
-            buttonLabel={`Buy now · ${formatProductPageMoney(initialPricing.total, product.currency)}${priceSuffix}`}
+            buttonLabel={`Buy now · ${formatProductPageMoney(startPrice, product.currency)}${priceSuffix}`}
             defaultOpen={Boolean(cancelled)}
           >
             <div id="payment" className="w-full lg:w-86 lg:shrink-0">
@@ -349,9 +363,12 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
                   initialEmail={initialEmail}
                   affiliateRef={ref?.trim() || undefined}
                   initialDiscountCode={discount?.trim() || undefined}
-                  initialTransactionFeeAmount={
-                    initialPricing.transactionFeeAmount
-                  }
+                  storeFee={{
+                    transactionFeeType: product.transactionFeeType,
+                    transactionFeeValue: product.transactionFeeValue,
+                  }}
+                  providerFees={providerFees}
+                  methodOrder={methods}
                   paypalClientId={paypal?.clientId}
                   stripeEnabled={Boolean(stripe)}
                   pluginProviders={pluginProviders}

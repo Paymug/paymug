@@ -1,3 +1,4 @@
+import type { CardFormCheckout } from "@/components/card-form.types";
 export interface InvoicePaymentMethod {
   id: string;
   name: string;
@@ -26,4 +27,5 @@ export interface InvoicePaymentInstructions {
 export interface InvoiceCheckout {
   checkoutUrl: string;
   fields?: Record<string, string | number>;
+  embed?: CardFormCheckout;
 }

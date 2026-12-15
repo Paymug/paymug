@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PaymentMethodLogo } from "@/app/buy/[productId]/PaymentMethodLabel";
 import { Alert, Button } from "./ui";
 import { createStripeCheckout } from "./stripe-checkout-button.utils";
 import type { StripeCheckoutButtonProps } from "./StripeCheckoutButton.types";
@@ -43,6 +44,7 @@ export function StripeCheckoutButton({
         disabled={disabled || loading}
         onClick={checkout}
       >
+        {!loading && <PaymentMethodLogo id="stripe" size={20} />}
         {loading ? "Opening Stripe…" : label}
       </Button>
     </div>

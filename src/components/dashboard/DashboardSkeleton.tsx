@@ -187,7 +187,7 @@ export function FeatureListSkeleton({
   ];
   return (
     <TableSkeleton
-      bare
+      stickyActions
       tableId={`feature-${feature.key}`}
       columns={columns}
       minWidth={Math.max(680, (feature.listFields.length + 1) * 140)}
@@ -198,7 +198,7 @@ export function FeatureListSkeleton({
 export function DiscountsSkeleton() {
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#e8e8ee] px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 border-b border-[#e8e8ee] px-1 py-3">
         <div className="flex min-w-48 flex-1 items-center gap-2 text-sm text-[#85859d]">
           <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden />
           Search discounts by name or code…
@@ -208,7 +208,7 @@ export function DiscountsSkeleton() {
         </div>
       </div>
       <TableSkeleton
-        bare
+        stickyActions
         tableId="discounts"
         minWidth={760}
         columns={[
@@ -272,7 +272,7 @@ function FeatureSkeleton({ feature }: { feature: DashboardFeatureConfig }) {
           <div className="flex justify-end">
             <AddButton label="Create key" />
           </div>
-          <TableSkeleton tableId="api-keys" columns={apiKeyColumns} minWidth={800} rows={3} className="mt-3" />
+          <TableSkeleton stickyActions tableId="api-keys" columns={apiKeyColumns} minWidth={800} rows={3} className="mt-3" />
         </div>
       </Page>
     );
@@ -295,7 +295,7 @@ function FeatureSkeleton({ feature }: { feature: DashboardFeatureConfig }) {
         {feature.key === "subscriptions" ? (
           <SubscriptionsSkeleton />
         ) : (
-          <div className={`${dashboardCardClass} mt-3`}>
+          <div className="mt-3">
             {feature.key === "discounts" ? (
               <DiscountsSkeleton />
             ) : (
@@ -907,6 +907,7 @@ function DashboardPageSkeleton({ path, bare }: { path: string; bare: boolean }) 
             </p>
           </div>
           <TableSkeleton
+            stickyActions
             tableId="webhook-deliveries"
             minWidth={960}
             columns={["Event", "Endpoint", "Request", "Status", "Response", "Delivered", "Actions"].map((label) => ({

@@ -10,6 +10,7 @@ import {
 import {
   createOrder,
   findProductById,
+  updateOrder,
 } from "@/lib/db";
 import {
   getPluginConnection,
@@ -22,6 +23,7 @@ import {
 import { notifyInvoiceCreated } from "@/lib/notification-events";
 import { sendTransferPendingEmail } from "@/lib/transactional-emails";
 import { isSubscriptionProduct } from "@/lib/product-billing";
+import { getProviderFee } from "@/lib/payment-fees";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
@@ -119,10 +121,16 @@ export async function POST(
       product.storeId,
       product.environment
     );
+    const providerFee = await getProviderFee(
+      product.storeId,
+      provider,
+      product.environment,
+    );
     const pricing = calculateCheckoutPricing(
       product,
       discount?.amount,
       checkoutPrice,
+      providerFee,
     );
     if (pricing.total === 0) {
       return jsonError("This purchase is free and does not require payment", 400);
@@ -206,13 +214,22 @@ export async function POST(
           cancelUrl,
           webhookUrl,
         })
-      : { url: successUrl, fields: undefined };
+      : {
+          url: successUrl,
+          fields: undefined,
+          paymentId: undefined,
+          embed: undefined,
+        };
+    if (session.paymentId) {
+      await updateOrder(order.id, { providerPaymentId: session.paymentId });
+    }
     await notifyInvoiceCreated(order);
     if (plugin.transfer) await sendTransferPendingEmail(order, request.url);
     return Response.json({
       orderId: order.id,
       checkoutUrl: session.url,
       fields: session.fields,
+      embed: session.embed && { ...session.embed, successUrl },
     });
   } catch (error) {
     if (error instanceof SeatAddOnError) return jsonError(error.message, 400);

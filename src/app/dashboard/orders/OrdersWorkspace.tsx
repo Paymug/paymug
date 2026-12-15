@@ -16,6 +16,7 @@ import {
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
+import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
 import { useState } from "react";
 import { ProductDescription } from "@/components/ProductDescription";
 import { RightDrawerModal } from "@/components/dashboard/RightDrawerModal";
@@ -364,10 +365,15 @@ function OrderDetailDrawer({
   );
 }
 
-export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
+export function OrdersWorkspace({
+  orders,
+  page,
+  total,
+}: OrdersWorkspaceProps) {
   const timeZone = useTimeZone();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const table = useDataTable("orders", orderColumns);
+  const server = useUrlPaging(page);
+  const table = useDataTable("orders", orderColumns, { server });
   const selected = orders.find((order) => order.id === selectedId) || null;
 
   if (orders.length === 0) {
@@ -382,7 +388,7 @@ export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
 
   return (
     <>
-      <DataTableFrame table={table} total={orders.length} className="mt-6">
+      <DataTableFrame table={table} total={total} className="mt-6">
         <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -398,7 +404,7 @@ export function OrdersWorkspace({ orders }: OrdersWorkspaceProps) {
             </tr>
           </thead>
           <tbody>
-            {table.pageRows(orders).map((order) => (
+            {orders.map((order) => (
               <tr
                 key={order.id}
                 className="group/row cursor-pointer border-b border-border transition last:border-0 hover:bg-[#fafafd]"

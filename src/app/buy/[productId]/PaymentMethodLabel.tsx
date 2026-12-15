@@ -1,54 +1,50 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { PaypalIcon, StripeIcon, WiseIcon } from "@hugeicons/core-free-icons";
+import { BankIcon, CreditCardIcon } from "@hugeicons/core-free-icons";
 
-export const paymentLogos: Record<string, typeof PaypalIcon> = {
-  paypal: PaypalIcon,
-  stripe: StripeIcon,
-  wise: WiseIcon,
+/** Each company's own colour icon, saved in /public. */
+const logoImages: Record<string, string> = {
+  paypal: "/payment-logo-paypal.png",
+  sepay: "/payment-logo-sepay.png",
+  stripe: "/payment-logo-stripe.png",
+  vezmo: "/payment-logo-vezmo.png",
+  whop: "/payment-logo-whop.png",
+  wise: "/payment-logo-wise.png",
 };
+
+/** The method's logo, or a bank or card icon for one without. */
+export function PaymentMethodLogo({
+  id,
+  size,
+  transfer = false,
+}: {
+  id: string;
+  size: number;
+  transfer?: boolean;
+}) {
+  const image = logoImages[id];
+  if (image) {
+    return (
+      <img
+        src={image}
+        alt=""
+        width={size}
+        height={size}
+        className="rounded-md object-contain"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <HugeiconsIcon
+      // ApiPay is a bank transfer service; buyers only know the bank.
+      icon={transfer || id === "apipay" ? BankIcon : CreditCardIcon}
+      size={size}
+      aria-hidden
+    />
+  );
+}
 
 /** "via Bank Transfer" reads better than "with Bank transfer". */
 export function paymentMethodPhrase(name: string) {
   return name === "Bank transfer" ? "via Bank Transfer" : `with ${name}`;
-}
-
-/** "Pay with <logo or name> (+fee)" for one of several payment methods. */
-export function PaymentMethodLabel({
-  id,
-  name,
-  verb = "Pay",
-  fee,
-  total,
-}: {
-  id: string;
-  name: string;
-  verb?: "Pay" | "Subscribe";
-  /** Already formatted; left out when there is no extra charge. */
-  fee?: string;
-  /** Set when the method charges a converted amount. */
-  total?: string;
-}) {
-  const logo = paymentLogos[id];
-  // One run of text, so a narrow button wraps like a sentence.
-  return (
-    <span className="text-center">
-      {logo ? (
-        <>
-          {verb} with{" "}
-          <span role="img" aria-label={name} title={name} className="inline-block align-middle">
-            <HugeiconsIcon icon={logo} size={22} />
-          </span>
-        </>
-      ) : (
-        // Kept whole: a narrow button moves the amount down instead.
-        <span className="whitespace-nowrap">
-          {verb} {paymentMethodPhrase(name)}
-        </span>
-      )}
-      {total && <span className="whitespace-nowrap"> · {total}</span>}
-      {fee && (
-        <span className="whitespace-nowrap font-normal text-muted"> (+{fee})</span>
-      )}
-    </span>
-  );
 }

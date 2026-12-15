@@ -15,7 +15,10 @@ export interface ProductPerformanceSummary {
 }
 
 export interface ProductsWorkspaceProps {
+  /** Only the rows of `page`. */
   products: Product[];
+  page: number;
+  total: number;
   environment: PayPalMode;
   performance: ProductPerformanceSummary;
   currency: string;

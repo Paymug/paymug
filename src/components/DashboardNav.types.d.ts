@@ -6,6 +6,8 @@ import type { Store } from "@/lib/types";
 
 export interface DashboardNavProps {
   storeName: string;
+  /** Public address of the active store, in the current mode. */
+  storeUrl?: string;
   stores: Store[];
   activeStoreId: string;
   userName: string;

@@ -9,7 +9,8 @@ import {
   DataTableSettingsHeadCell,
 } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
-import { useState } from "react";
+import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
+import { useEffect, useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
 import { dashboardCardClass } from "@/components/dashboard/dashboard.styles";
 import {
@@ -31,12 +32,15 @@ function statusVariant(
 
 export function LicensesWorkspace({
   licenses,
+  page,
   summary,
 }: LicensesWorkspaceProps) {
   const timeZone = useTimeZone();
   const [rows, setRows] = useState(licenses);
   const [selected, setSelected] = useState<LicenseRow>();
-  const table = useDataTable("licenses", licenseColumns);
+  const server = useUrlPaging(page);
+  const table = useDataTable("licenses", licenseColumns, { server });
+  useEffect(() => setRows(licenses), [licenses]);
 
   const stats = [
     { label: "Total licenses", value: summary.totalLicenses.toLocaleString() },
@@ -76,7 +80,7 @@ export function LicensesWorkspace({
           </p>
         </div>
       ) : (
-        <DataTableFrame table={table} total={rows.length} className="mt-6">
+        <DataTableFrame table={table} total={summary.totalLicenses} className="mt-6">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -92,7 +96,7 @@ export function LicensesWorkspace({
             </tr>
           </thead>
             <tbody>
-              {table.pageRows(rows).map((license) => (
+              {rows.map((license) => (
                 <tr
                   key={license.id}
                   onClick={() => setSelected(license)}

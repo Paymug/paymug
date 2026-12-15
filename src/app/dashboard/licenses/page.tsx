@@ -5,6 +5,7 @@ import { listCustomerAccountsByEmails } from "@/lib/customer-accounts";
 import { listFeatureRecords } from "@/lib/feature-records";
 import { getStoreById } from "@/lib/stores";
 import { shiftToWallClock } from "@/lib/timezone";
+import { getTablePage } from "@/lib/table-preferences";
 import {
   dashboardFilterCookieName,
   parseDashboardFilterCookie,
@@ -17,7 +18,7 @@ import { buildLicenseRows, buildLicensesSummary } from "./licenses-page.utils";
 export default async function LicensesPage({
   searchParams,
 }: {
-  searchParams: Promise<DashboardOverviewSearchParams>;
+  searchParams: Promise<DashboardOverviewSearchParams & { page?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) return null;
@@ -63,13 +64,24 @@ export default async function LicensesPage({
     filter.endDate,
   );
 
+  const paged = await getTablePage(
+    user.id,
+    "licenses",
+    rows,
+    (await searchParams).page,
+  );
+
   return (
     <div className={dashboardPageClass}>
       <h1 className="sr-only">Licenses</h1>
       <p className="text-sm text-[#85859d]">
         License keys issued for eligible purchases.
       </p>
-      <LicensesWorkspace licenses={rows} summary={summary} />
+      <LicensesWorkspace
+        licenses={paged.rows}
+        page={paged.page}
+        summary={summary}
+      />
     </div>
   );
 }

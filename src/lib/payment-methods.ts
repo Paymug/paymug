@@ -93,9 +93,11 @@ export async function listCheckoutMethods(
   store: StorePaymentChoice,
   headers: Headers,
 ) {
-  const ids =
-    (await getProductPaymentMethods(product.id)) ??
-    (await getStorePaymentMethods(store));
+  const storeIds = await getStorePaymentMethods(store);
+  // The store's default comes first, also in a product's own list.
+  const ids = [
+    ...((await getProductPaymentMethods(product.id)) ?? storeIds),
+  ].sort((a, b) => Number(b === storeIds[0]) - Number(a === storeIds[0]));
   const country = getBuyerCountry(headers);
   const allowed = await Promise.all(
     ids.map(async (id) => {

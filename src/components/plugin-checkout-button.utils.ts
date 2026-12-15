@@ -1,4 +1,5 @@
 import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
+import type { CardFormCheckout } from "./card-form.types";
 
 export async function createPluginCheckout(
   providerId: string,
@@ -6,7 +7,11 @@ export async function createPluginCheckout(
     subscription,
     ...details
   }: Omit<PluginCheckoutButtonProps, "provider" | "disabled" | "several">
-): Promise<{ checkoutUrl: string; fields?: Record<string, string | number> }> {
+): Promise<{
+  checkoutUrl: string;
+  fields?: Record<string, string | number>;
+  embed?: CardFormCheckout;
+}> {
   const response = await fetch(
     `/api/payments/plugins/${encodeURIComponent(providerId)}/${
       subscription ? "create-subscription" : "create-session"
@@ -20,12 +25,14 @@ export async function createPluginCheckout(
   const data = (await response.json()) as {
     checkoutUrl?: string;
     fields?: Record<string, string | number>;
+    embed?: CardFormCheckout;
     error?: string;
   };
   if (!response.ok || !data.checkoutUrl) {
     throw new Error(data.error || "Could not start checkout");
   }
-  return { checkoutUrl: data.checkoutUrl, fields: data.fields };
+  const { checkoutUrl, fields, embed } = data;
+  return { checkoutUrl, fields, embed };
 }
 
 /** Some providers verify the posted field order, so keep it as received. */

@@ -19,7 +19,8 @@ import {
 import { getPayPalEnvironmentState } from "@/lib/paypal-environment";
 import { getRequestOrigin } from "@/lib/request-origin.utils";
 import { getSetupChecklist } from "@/lib/setup-checklist";
-import { getActiveStoreForUser, listStoresByUser } from "@/lib/stores";
+import { getActiveStoreForUser, getPrimaryStore, listStoresByUser } from "@/lib/stores";
+import { getStorefrontBasePath } from "@/lib/storefront-paths";
 import { getAppLicenseStatus } from "@/lib/app-license";
 import { getTablePreferences } from "@/lib/table-preferences";
 import { TablePreferencesProvider } from "@/components/dashboard/data-table/TablePreferencesProvider";
@@ -58,6 +59,12 @@ async function DashboardFrame({ children }: { children: React.ReactNode }) {
   const store = await getActiveStoreForUser(user.id, user.activeStoreId, user.environment);
   if (!store) redirect("/setup/store");
   const stores = await listStoresByUser(user.id, user.environment);
+  const storeUrl =
+    getStorefrontBasePath(
+      store,
+      await getPrimaryStore(user.environment),
+      user.environment,
+    ) || "/";
   const requestOrigin = getRequestOrigin(await headers());
   const [
     environmentState,
@@ -92,6 +99,7 @@ async function DashboardFrame({ children }: { children: React.ReactNode }) {
       nav={
         <DashboardNav
           storeName={user.storeName}
+          storeUrl={storeUrl}
           stores={stores}
           activeStoreId={user.activeStoreId}
           userName={user.name}

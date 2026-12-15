@@ -10,12 +10,12 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DataTableColumn } from "./data-table.types";
+import { dataTablePageSizes } from "@/lib/table-page.utils";
+import { useUrlPaging } from "./use-url-paging";
 import {
-  dataTablePageSizes,
   useDataTable,
   type DataTableState,
 } from "./use-data-table";
-import { dashboardCardClass } from "../dashboard.styles";
 import { Skeleton } from "@/components/Skeleton";
 
 const stickyCellClass =
@@ -25,31 +25,39 @@ const stickyCellClass =
 const stickyHeadClass =
   "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-white [&_thead_th]:shadow-[inset_0_-1px_0_#e8e8ee]";
 
+/** No outer border: the first and last columns sit at the edges. */
+const edgeClass = "[&_tr>:first-child]:pl-1 [&_tr>:last-child]:pr-1";
+
+/** Pins the last column, which holds the row actions, to the right. */
+const stickyActionsClass =
+  "[&_thead_th:last-child]:right-0 [&_thead_th:last-child]:!z-30 [&_tbody_td:last-child]:sticky [&_tbody_td:last-child]:right-0 [&_tbody_td:last-child]:z-10 [&_tbody_td:last-child]:bg-white [&_tbody_tr[class*='hover:bg']:hover>td:last-child]:bg-[#fafafd]";
+
 const noColumns: DataTableColumn[] = [];
 
 /**
- * Card around a data table: the header row stays at the top while the rows
- * scroll, and the pager stays at the bottom. Use `bare` inside an existing card.
+ * Wrapper of a data table: the header row stays at the top while the rows
+ * scroll, and the pager stays at the bottom. Set `stickyActions` when the last
+ * column holds buttons; tables with managed columns already pin theirs.
  */
 export function DataTableFrame({
   table,
   total,
   className = "",
-  bare = false,
+  stickyActions = false,
   loading = false,
   children,
 }: {
   table: DataTableState;
   total: number;
   className?: string;
-  bare?: boolean;
+  stickyActions?: boolean;
   loading?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <div className={`${bare ? "" : dashboardCardClass} ${className}`}>
+    <div className={className}>
       <div
-        className={`max-h-[calc(100dvh-11rem)] overflow-auto ${bare ? "" : "rounded-t-xl"} ${stickyHeadClass}`}
+        className={`max-h-[calc(100dvh-11rem)] overflow-auto ${stickyHeadClass} ${edgeClass} ${stickyActions ? stickyActionsClass : ""} ${table.loading ? "opacity-60" : ""}`}
       >
         {children}
       </div>
@@ -63,21 +71,27 @@ export function PagedDataTable({
   tableId,
   head,
   rows,
+  page,
+  total,
   tableClassName,
   className,
 }: {
   tableId: string;
   head: React.ReactNode;
+  /** Only the rows of `page`. */
   rows: React.ReactNode[];
+  page: number;
+  total: number;
   tableClassName: string;
   className?: string;
 }) {
-  const table = useDataTable(tableId, noColumns);
+  const server = useUrlPaging(page);
+  const table = useDataTable(tableId, noColumns, { server });
   return (
-    <DataTableFrame table={table} total={rows.length} className={className}>
+    <DataTableFrame table={table} total={total} className={className}>
       <table className={tableClassName}>
         {head}
-        <tbody>{table.pageRows(rows)}</tbody>
+        <tbody>{rows}</tbody>
       </table>
     </DataTableFrame>
   );
@@ -120,7 +134,7 @@ export function DataTablePager({
     "inline-grid h-8 w-8 place-items-center rounded-lg text-[#8b8ba3] transition hover:bg-[#f4f4f8] hover:text-[#2a2a33] disabled:pointer-events-none disabled:opacity-40";
 
   return (
-    <div className="sticky bottom-0 z-30 flex items-center justify-end gap-1 rounded-b-xl border-t border-[#e8e8ee] bg-white px-3 py-1.5 text-sm text-[#85859d]">
+    <div className="sticky bottom-0 z-30 flex items-center justify-end gap-1 border-t border-[#e8e8ee] bg-white py-1.5 text-sm text-[#85859d]">
       <span className="mr-2 tabular-nums">
         {loading ? (
           <Skeleton className="h-3.5 w-24" />

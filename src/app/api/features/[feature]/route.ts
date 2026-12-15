@@ -20,6 +20,9 @@ import { createPayPalPayout } from "@/lib/paypal-payouts";
 import { sendSubscriptionApprovalEmail } from "@/lib/transactional-emails";
 import { parseSubscriptionTrialDays } from "@/lib/subscription-trial.utils";
 import { jsonError } from "@/lib/utils";
+import { slicePage } from "@/lib/table-page.utils";
+import { filterDiscounts } from "@/components/dashboard/discounts-table.utils";
+import type { DiscountStatusFilter } from "@/components/dashboard/DiscountsTable.types";
 import type { FeatureRouteContext } from "./route.types";
 import type { FeatureRecordInput } from "@/lib/feature-records.types";
 import {
@@ -47,7 +50,7 @@ const createSchema = z.object({
 });
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: FeatureRouteContext
 ) {
   const user = await getSessionUser();
@@ -62,16 +65,31 @@ export async function GET(
     return jsonError("Not found", 404);
   }
 
-  return Response.json({
-    records:
-      feature === "affiliates"
-        ? await listAffiliateDashboardRecords(
-            user.id,
-            user.activeStoreId,
-            user.environment
-          )
-        : await listFeatureRecords(user.id, feature, user.environment),
-  });
+  const records =
+    feature === "affiliates"
+      ? await listAffiliateDashboardRecords(
+          user.id,
+          user.activeStoreId,
+          user.environment
+        )
+      : await listFeatureRecords(user.id, feature, user.environment);
+
+  const search = new URL(req.url).searchParams;
+  if (!search.has("page")) return Response.json({ records });
+  const matching =
+    feature === "discounts"
+      ? filterDiscounts(
+          records,
+          search.get("q") || "",
+          (search.get("status") || "all") as DiscountStatusFilter
+        )
+      : records;
+  const { rows, page, total } = slicePage(
+    matching,
+    search.get("page"),
+    Number(search.get("size"))
+  );
+  return Response.json({ records: rows, page, total });
 }
 
 export async function POST(

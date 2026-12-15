@@ -81,7 +81,7 @@ export default function PaymentsPage() {
   return (
     <>
       <h1 className="sr-only">Payments</h1>
-      <p className="py-6 text-sm text-[#74748f]">Choose which methods customers see at checkout.</p>
+      <p className="py-6 text-sm text-[#74748f]">Choose which methods customers see at checkout. The default one is picked first.</p>
       <PaymentMethodList
         methods={methods}
         enabled={enabled}

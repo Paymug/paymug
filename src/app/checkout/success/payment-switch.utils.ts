@@ -5,7 +5,9 @@ import { findProductById } from "@/lib/db";
 import { isInvoiceOrder } from "@/lib/invoice-order.utils";
 import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
 import { listCheckoutMethods } from "@/lib/payment-methods";
+import { getProviderFees } from "@/lib/payment-fees";
 import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
+import { calculateFee } from "@/lib/product-pricing";
 import { isSubscriptionProduct } from "@/lib/product-billing";
 import { effectiveProduct } from "@/lib/product-variants";
 import { getStoreById } from "@/lib/stores";
@@ -28,10 +30,17 @@ export async function getPaymentSwitch(
 
   const methods = await listCheckoutMethods(product, store, await headers());
   const credentials = [product.userId, product.environment, product.storeId] as const;
+  const fees = await getProviderFees(store.id, methods, product.environment);
+  // The order's amount holds the first method's fee; each has its own.
+  const net = order.amount - order.transactionFeeAmount;
   const [paypal, stripe, plugins] = await Promise.all([
     methods.includes("paypal") ? getPayPalCredentials(...credentials) : undefined,
     methods.includes("stripe") ? getStripeCredentials(...credentials) : undefined,
-    listCheckoutPlugins(methods, product, order.amount),
+    listCheckoutPlugins(
+      methods,
+      product,
+      (method) => net + calculateFee(net, product, fees[method]),
+    ),
   ]);
 
   return {

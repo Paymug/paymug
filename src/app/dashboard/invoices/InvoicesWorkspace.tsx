@@ -2,6 +2,7 @@
 
 import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
+import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { dashboardCardClass } from "@/components/dashboard/dashboard.styles";
@@ -14,8 +15,13 @@ import type { InvoicesWorkspaceProps } from "./invoices.types";
 
 const noColumns: never[] = [];
 
-export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
-  const table = useDataTable("invoices", noColumns);
+export function InvoicesWorkspace({
+  invoices,
+  page,
+  total,
+}: InvoicesWorkspaceProps) {
+  const server = useUrlPaging(page);
+  const table = useDataTable("invoices", noColumns, { server });
   const timeZone = useTimeZone();
   const router = useRouter();
   const create = (
@@ -35,7 +41,7 @@ export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
       ) : (
         <>
           <div className="flex justify-end">{create}</div>
-          <DataTableFrame table={table} total={invoices.length}>
+          <DataTableFrame table={table} total={total}>
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-[#9a9aaf]">
                 <tr className="border-b border-[#ececf1]">
@@ -47,7 +53,7 @@ export function InvoicesWorkspace({ invoices }: InvoicesWorkspaceProps) {
                 </tr>
               </thead>
               <tbody>
-                {table.pageRows(invoices).map((invoice) => (
+                {invoices.map((invoice) => (
                   <tr
                     key={invoice.id}
                     onClick={() => router.push(`/dashboard/invoices/${invoice.id}`)}

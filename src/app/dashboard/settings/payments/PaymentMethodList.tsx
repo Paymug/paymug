@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaymentMethodLogo } from "@/app/buy/[productId]/PaymentMethodLabel";
 import { buttonBaseClass, buttonVariantClasses } from "@/components/ui.styles";
 import type { PaymentMethodListProps } from "./page.types";
 
@@ -32,11 +33,34 @@ export function PaymentMethodList({
                   )
                 }
               />
+              <PaymentMethodLogo id={method.id} size={20} />
               <span className="font-medium text-[#333]">{method.name}</span>
               {!method.configured && (
                 <span className="text-xs text-muted">Not set up</span>
               )}
             </label>
+            {checked &&
+              enabled.length > 1 &&
+              (method.id === enabled[0] ? (
+                <span className="rounded-md bg-[#f7f7f8] px-2 py-1 text-xs font-medium text-muted">
+                  Default
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={saving}
+                  // The first saved method is the default.
+                  onClick={() =>
+                    onChange([
+                      method.id,
+                      ...enabled.filter((id) => id !== method.id),
+                    ])
+                  }
+                  className="cursor-pointer text-xs font-medium text-accent-dark hover:underline"
+                >
+                  Make default
+                </button>
+              ))}
             <Link
               href={`/dashboard/settings/payments/${method.id}`}
               className={`${buttonBaseClass} ${buttonVariantClasses.outline}`}

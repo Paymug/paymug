@@ -26,6 +26,7 @@ import {
   getProductBillingCadence,
   isSubscriptionProduct,
 } from "@/lib/product-billing";
+import { getProviderFee } from "@/lib/payment-fees";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { createPendingSubscriptionOrder } from "@/lib/subscription-orders";
@@ -127,12 +128,23 @@ export async function POST(
       product.storeId,
       product.environment
     );
+    const providerFee = await getProviderFee(
+      product.storeId,
+      provider,
+      product.environment,
+    );
     const pricing = calculateCheckoutPricing(
       product,
       discount?.amount,
       checkoutPrice,
+      providerFee,
     );
-    const fullPricing = calculateCheckoutPricing(product, 0, checkoutPrice);
+    const fullPricing = calculateCheckoutPricing(
+      product,
+      0,
+      checkoutPrice,
+      providerFee,
+    );
     const discountPeriods = discount?.subscriptionPeriods;
     const recurringTotal = discountPeriods ? fullPricing.total : pricing.total;
     if (discountPeriods && pricing.total <= 0) {
@@ -263,6 +275,7 @@ export async function POST(
             req.url
           ),
           fields: undefined,
+          embed: undefined,
         };
       }
       const order = await createPendingSubscriptionOrder({
@@ -290,6 +303,7 @@ export async function POST(
         recordId: record.id,
         checkoutUrl: session.url,
         fields: session.fields,
+        embed: session.embed && { ...session.embed, successUrl },
       });
     } catch (error) {
       await deleteFeatureRecord(record.id, product.userId);

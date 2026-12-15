@@ -91,9 +91,11 @@ export function CustomerAffiliatePayoutsPortal({
               </div>
             </div>
 
-            <section className="mt-5 rounded-2xl border border-[#e8e8ee] bg-white">
+            <section
+              className={`mt-5 ${reports.length ? "" : "rounded-2xl border border-[#e8e8ee] bg-white"}`}
+            >
               {reports.length ? (
-                <DataTableFrame bare table={table} total={reports.length}>
+                <DataTableFrame table={table} total={reports.length}>
                   <table className="w-full min-w-[44rem] text-left text-sm">
                     <thead className="border-b border-[#e8e8ee] bg-[#fafafd] text-[#85859d]">
                       <tr>

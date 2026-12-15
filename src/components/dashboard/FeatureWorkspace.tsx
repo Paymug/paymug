@@ -1,5 +1,10 @@
 "use client";
-import { isRemembered, useRemembered } from "@/lib/page-memory";
+import {
+  isRemembered,
+  recall,
+  remember,
+  useRemembered,
+} from "@/lib/page-memory";
 import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -25,6 +30,7 @@ import {
   updateDiscountStatus,
 } from "./discount-edit.utils";
 import type { FeatureRecord } from "@/lib/feature-records.types";
+import type { DiscountStatusFilter } from "./DiscountsTable.types";
 import type { FeatureRecordsResponse } from "./DashboardFeaturePage.types";
 import type { RightDrawerModalHandle } from "./RightDrawerModal.types";
 import {
@@ -68,21 +74,71 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
   const formFeature = getFeatureFormConfig(feature, Boolean(editingId));
   const selectable = feature.key === "customers" || feature.key === "campaigns";
   const selection = useRowSelection(records.map((record) => record.id));
-  const table = useDataTable(`feature-${feature.key}`, noColumns);
+  // Subscriptions draw charts from every record, so they load in full.
+  const paged = feature.key !== "subscriptions";
+  const [view, setView] = useRemembered(`feature-view:${feature.key}`, {
+    page: 0,
+    total: 0,
+    query: "",
+    status: "all" as DiscountStatusFilter,
+  });
+  const [fetching, setFetching] = useState(false);
+  const latestRequest = useRef(0);
+  const table = useDataTable(
+    feature.key === "discounts" ? "discounts" : `feature-${feature.key}`,
+    noColumns,
+    {
+      server: {
+        page: view.page,
+        loading: fetching,
+        load: (page) => setView((current) => ({ ...current, page })),
+      },
+    },
+  );
+  const total = paged ? view.total : records.length;
+  const filtered = view.query !== "" || view.status !== "all";
+  const url = paged
+    ? `/api/features/${feature.key}?${new URLSearchParams({
+        page: String(view.page + 1),
+        size: String(table.pageSize),
+        q: view.query,
+        status: view.status,
+      })}`
+    : `/api/features/${feature.key}`;
 
   const load = useCallback(async () => {
+    const request = ++latestRequest.current;
     setLoading(!isRemembered(recordsKey));
     try {
-      const response = await fetch(`/api/features/${feature.key}`);
-      const data = (await response.json()) as FeatureRecordsResponse;
-      if (!response.ok) throw new Error(data.error || "Could not load records");
+      // Pages already seen are kept until something is saved.
+      let data = recall<FeatureRecordsResponse>(url);
+      if (!data) {
+        setFetching(true);
+        const response = await fetch(url);
+        data = (await response.json()) as FeatureRecordsResponse;
+        if (!response.ok) {
+          throw new Error(data.error || "Could not load records");
+        }
+        remember(url, data);
+      }
+      if (request !== latestRequest.current) return;
       setRecords(data.records || []);
+      const { page, total } = data;
+      if (page !== undefined && total !== undefined) {
+        // The last page can empty out after a delete.
+        setView((current) => ({ ...current, page, total }));
+      }
       if (feature.fields.some((field) => field.optionsSource === "products")) {
-        const productResponse = await fetch("/api/products");
-        const productData =
-          (await productResponse.json()) as FeatureProductOptionsResponse;
-        if (!productResponse.ok) {
-          throw new Error(productData.error || "Could not load products");
+        let productData =
+          recall<FeatureProductOptionsResponse>("/api/products");
+        if (!productData) {
+          const productResponse = await fetch("/api/products");
+          productData =
+            (await productResponse.json()) as FeatureProductOptionsResponse;
+          if (!productResponse.ok) {
+            throw new Error(productData.error || "Could not load products");
+          }
+          remember("/api/products", productData);
         }
         setProductOptions(
           (productData.products || []).map((product) => ({
@@ -96,9 +152,12 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
         loadError instanceof Error ? loadError.message : "Could not load records"
       );
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) {
+        setLoading(false);
+        setFetching(false);
+      }
     }
-  }, [feature.key, recordsKey, setProductOptions, setRecords]);
+  }, [url, recordsKey, setProductOptions, setRecords, setView]);
 
   useEffect(() => {
     void load();
@@ -155,6 +214,8 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
       setRecords((current) =>
         current.map((item) => (item.id === updated.id ? updated : item))
       );
+      // It may no longer match the status filter.
+      await load();
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -187,6 +248,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
       setRecords((current) =>
         current.filter((item) => item.id !== editingRecord.id)
       );
+      await load();
       requestCloseForm();
     } catch (saveError) {
       setError(
@@ -277,6 +339,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
     setRecords((current) =>
       current.filter((item) => item.id !== record.id)
     );
+    await load();
   }
 
   return (
@@ -390,14 +453,16 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
       ) : loading && feature.key === "subscriptions" ? (
         <SubscriptionsSkeleton />
       ) : (
-      <div className={`${dashboardCardClass} mt-3`}>
+      <div
+        className={`mt-3 ${!loading && total === 0 && !filtered ? dashboardCardClass : ""}`}
+      >
         {loading ? (
           feature.key === "discounts" ? (
             <DiscountsSkeleton />
           ) : (
             <FeatureListSkeleton feature={feature} />
           )
-        ) : records.length === 0 ? (
+        ) : total === 0 && !filtered ? (
           <div className="flex min-h-56 items-center justify-center p-8 text-center">
             <div className="max-w-sm">
               <h2 className="text-sm font-semibold">{feature.emptyTitle}</h2>
@@ -409,6 +474,16 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
         ) : feature.key === "discounts" ? (
           <DiscountsTable
             records={records}
+            table={table}
+            total={total}
+            query={view.query}
+            status={view.status}
+            onQueryChange={(query) =>
+              setView((current) => ({ ...current, query, page: 0 }))
+            }
+            onStatusChange={(status) =>
+              setView((current) => ({ ...current, status, page: 0 }))
+            }
             busy={saving}
             onEdit={startEdit}
             onToggleStatus={(record) => void toggleDiscountStatus(record)}
@@ -416,7 +491,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
             onDelete={(record) => void removeRecord(record)}
           />
         ) : (
-          <DataTableFrame bare table={table} total={records.length}>
+          <DataTableFrame stickyActions table={table} total={total}>
             <table
               className="w-full text-left text-sm"
               style={{
@@ -455,7 +530,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
                 </tr>
               </thead>
               <tbody>
-                {table.pageRows(records).map((record, index) => (
+                {records.map((record, index) => (
                   <tr
                     key={record.id}
                     className={`group border-b border-border last:border-0 ${
@@ -523,7 +598,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
                           onChange={(event) =>
                             selection.toggle(
                               record.id,
-                              table.pageOffset(records.length) + index,
+                              index,
                               (event.nativeEvent as MouseEvent).shiftKey
                             )
                           }

@@ -3,6 +3,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appMeta } from "@/db/schema";
+import { slicePage } from "./table-page.utils";
 import type {
   TablePreference,
   TablePreferences,
@@ -68,4 +69,15 @@ export async function saveTablePreference(
     .insert(appMeta)
     .values(values)
     .onConflictDoUpdate({ target: appMeta.key, set: values });
+}
+
+/** The page of `rows` a table shows, using the user's saved rows per page. */
+export async function getTablePage<Row>(
+  userId: string,
+  tableId: string,
+  rows: Row[],
+  requested: unknown,
+) {
+  const preferences = await getTablePreferences(userId);
+  return slicePage(rows, requested, preferences[tableId]?.pageSize);
 }

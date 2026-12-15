@@ -185,7 +185,7 @@ function PageContent({ path }: { path: string }) {
         <TableSkeleton
           local
           tableId="customer-affiliate-payouts"
-          className="mt-5 !rounded-2xl"
+          className="mt-5"
           columns={payoutColumns}
           tableClassName="w-full min-w-[44rem] text-left text-sm"
           headClassName="bg-[#fafafd] text-[#85859d]"

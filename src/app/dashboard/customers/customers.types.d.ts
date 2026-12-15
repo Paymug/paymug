@@ -82,15 +82,13 @@ export interface CustomerSummary {
   timeline: CustomerTimelineEvent[];
 }
 
-export interface CustomerRange {
-  startDate: string;
-  endDate: string;
-}
-
 export interface CustomersWorkspaceProps {
+  /** Only the rows of `page`. */
   customers: CustomerSummary[];
+  page: number;
+  /** Counted over all customers. */
+  stats: { total: number; new: number; returning: number };
   currency: string;
-  range: CustomerRange;
 }
 
 export interface CustomerActionsMenuProps {

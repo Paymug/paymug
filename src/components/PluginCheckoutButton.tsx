@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { PaymentMethodLogo } from "@/app/buy/[productId]/PaymentMethodLabel";
 import { Alert, Button } from "./ui";
 import {
   createPluginCheckout,
   openCheckout,
 } from "./plugin-checkout-button.utils";
 import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
+import { CardForm } from "./CardForm";
+import type { CardFormCheckout } from "./card-form.types";
 
 export function PluginCheckoutButton({
   provider,
@@ -17,12 +20,18 @@ export function PluginCheckoutButton({
 }: PluginCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [card, setCard] = useState<{ form: CardFormCheckout; pageUrl: string }>();
 
   async function checkout() {
     setLoading(true);
     setError(null);
     try {
-      openCheckout(await createPluginCheckout(provider.id, details));
+      const session = await createPluginCheckout(provider.id, details);
+      if (session.embed) {
+        setCard({ form: session.embed, pageUrl: session.checkoutUrl });
+      } else {
+        openCheckout(session);
+      }
     } catch (checkoutError) {
       setError(
         checkoutError instanceof Error
@@ -47,6 +56,13 @@ export function PluginCheckoutButton({
         disabled={disabled || loading}
         onClick={checkout}
       >
+        {!loading && (
+          <PaymentMethodLogo
+            id={provider.id}
+            size={20}
+            transfer={provider.transfer}
+          />
+        )}
         {loading
           ? provider.transfer
             ? "Opening…"
@@ -56,6 +72,15 @@ export function PluginCheckoutButton({
               ? "Continue"
               : `${details.subscription ? "Subscribe" : "Pay"} with ${provider.name}`)}
       </Button>
+      {card && (
+        <CardForm
+          {...card}
+          onClose={() => {
+            setCard(undefined);
+            setLoading(false);
+          }}
+        />
+      )}
     </div>
   );
 }

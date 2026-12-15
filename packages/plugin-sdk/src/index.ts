@@ -29,6 +29,24 @@ export interface CheckoutSession {
   url: string;
   /** Set when the page must be opened with a form POST, in this field order. */
   fields?: Record<string, string | number>;
+  /**
+   * The provider's id for this payment. Set it when webhooks name the payment
+   * that way instead of by `orderId`; the app saves it on the order.
+   */
+  paymentId?: string;
+  /**
+   * Set to show the card form on this site instead of sending the buyer to
+   * `url`. The app must know the `kind`.
+   */
+  embed?:
+    | { kind: "vezmo"; token: string }
+    | {
+        kind: "whop";
+        checkoutId: string;
+        sandbox: boolean;
+        /** Fills and locks the form's email field. */
+        email?: string;
+      };
 }
 
 export interface SubscriptionCheckoutInput {
@@ -148,17 +166,21 @@ export interface TransferSupport {
   };
 }
 
+/** The order's id, or the `paymentId` returned by `createCheckout`. */
+export type PaymentOrderKey =
+  | { orderId: string; providerPaymentId?: never }
+  | { orderId?: never; providerPaymentId: string };
+
 export type PaymentWebhookEvent =
-  | {
+  | (PaymentOrderKey & {
       type: "paid";
-      orderId: string;
       /** Hundredths of the currency unit. */
       amount: number;
       currency: string;
       paymentId?: string;
       customerName?: string;
-    }
-  | { type: "failed"; orderId: string; message: string; details?: unknown }
+    })
+  | (PaymentOrderKey & { type: "failed"; message: string; details?: unknown })
   /**
    * Money arrived by transfer. The app finds the order by the reference it
    * gave the buyer, so pass along every piece of text the payer could have typed.
@@ -184,6 +206,15 @@ export function parsePaymentAmountCents(
   return Math.round(amount * 100);
 }
 
+/** The provider's public rate, to prefill the seller's transaction fee. */
+export interface TypicalFee {
+  /** Hundredths of a percent: 290 is 2.9%. */
+  percent: number;
+  /** Hundredths of `currency`. */
+  fixed: number;
+  currency: string;
+}
+
 export interface PaymentProviderDefinition {
   /** Lowercase letters, digits and dashes. Same as the folder `plugin-<id>`. */
   id: string;
@@ -202,6 +233,7 @@ export interface PaymentProviderDefinition {
   >;
   /** Hosts `context.fetch` may call. */
   allowedHosts: string[];
+  typicalFee?: TypicalFee;
   /** Leave out when any currency works. */
   currencies?: string[];
   /** Return a message when this total cannot be charged. */
@@ -233,6 +265,16 @@ export interface PaymentProviderDefinition {
     settings: PluginSettings,
     input: { webhookUrl: string },
   ): Promise<{ ok: boolean; message: string }>;
+  /** Its checkouts return `embed`, so the card form can sit on the page. */
+  cardForm?: boolean;
+  /**
+   * Add `webhookUrl` to the seller's account and return the signing secret.
+   * The app saves it and fills the mode's first `webhook` variable with it.
+   */
+  setupWebhook?(
+    context: PaymentProviderContext,
+    input: { webhookUrl: string },
+  ): Promise<{ secret: string }>;
   /** Leave out when the provider only takes one-time payments. */
   subscriptions?: SubscriptionSupport;
 }
@@ -243,7 +285,14 @@ export interface PaymentProviderDefinition {
  */
 export type BuiltInProviderDefinition = Pick<
   PaymentProviderDefinition,
-  "id" | "name" | "env" | "allowedHosts" | "currencies" | "settings" | "setupSteps"
+  | "id"
+  | "name"
+  | "env"
+  | "allowedHosts"
+  | "typicalFee"
+  | "currencies"
+  | "settings"
+  | "setupSteps"
 > & {
   createCheckout?: never;
   transfer?: never;

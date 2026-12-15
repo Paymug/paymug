@@ -13,7 +13,6 @@ import {
   extraSeatsCustomKey,
   seatAddOnCustomKey,
 } from "@/lib/extra-seats";
-import { calculateTransactionFee } from "@/lib/product-pricing";
 import type { CustomerSeatCheckoutProps } from "./CustomerSeatCheckout.types";
 
 /** Drawer content that replaces the purchase details while buying seats. */
@@ -34,11 +33,6 @@ export function CustomerSeatCheckout({
     seatAddOn.tiers,
     seatAddOn.currentExtraSeats,
     seats,
-  );
-  const transactionFee = calculateTransactionFee(
-    price,
-    seatAddOn.transactionFeeType,
-    seatAddOn.transactionFeeValue,
   );
 
   return (
@@ -115,7 +109,12 @@ export function CustomerSeatCheckout({
           extraSeats={seats}
           extraSeatLabel={seatAddOn.label}
           extraSeatsPrice={price}
-          initialTransactionFeeAmount={transactionFee}
+          storeFee={{
+            transactionFeeType: seatAddOn.transactionFeeType,
+            transactionFeeValue: seatAddOn.transactionFeeValue,
+          }}
+          providerFees={seatAddOn.providerFees}
+          methodOrder={seatAddOn.methodOrder}
           paypalClientId={seatAddOn.paypalClientId}
           stripeEnabled={seatAddOn.stripeEnabled}
           mode={seatAddOn.mode}

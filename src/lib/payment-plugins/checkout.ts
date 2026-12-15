@@ -11,7 +11,7 @@ import { resolvePluginCharge } from "./charge";
 export async function listCheckoutPlugins(
   methods: string[],
   product: Product,
-  amount: number,
+  amountFor: (pluginId: string) => number,
 ) {
   const providers = await Promise.all(
     methods.map(async (id) => {
@@ -25,7 +25,7 @@ export async function listCheckoutPlugins(
         return undefined;
       }
       const settings = await getPluginSettings(plugin, product.storeId, product.environment);
-      const charge = await resolvePluginCharge(plugin, settings, product, amount);
+      const charge = await resolvePluginCharge(plugin, settings, product, amountFor(id));
       // Hosted subscriptions bill in the product's currency only.
       if (!charge || (charge.converted && isSubscriptionProduct(product) && !plugin.transfer)) {
         return undefined;
@@ -39,6 +39,7 @@ export async function listCheckoutPlugins(
         name: plugin.checkoutName || plugin.name,
         subscriptions,
         transfer: Boolean(plugin.transfer),
+        cardForm: Boolean(plugin.cardForm),
         conversion: charge.converted
           ? { currency: charge.currency, factor: charge.factor }
           : undefined,

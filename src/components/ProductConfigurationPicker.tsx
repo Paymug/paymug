@@ -10,6 +10,7 @@ import {
   productBundleCustomKeyPrefix,
   productOptionCustomKey,
 } from "@/lib/product-configurations";
+import { useCheckoutNavigation } from "./checkout-updating.utils";
 import type { ProductConfigurationPickerProps } from "./ProductConfigurationPicker.types";
 
 export function ProductConfigurationPicker({
@@ -22,13 +23,16 @@ export function ProductConfigurationPicker({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const navigate = useCheckoutNavigation();
 
   function update(key: string, values: string[]) {
     const next = new URLSearchParams(searchParams.toString());
     const queryKey = `[custom][${key}]`;
     if (values.length) next.set(queryKey, values.join(","));
     else next.delete(queryKey);
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    navigate(() =>
+      router.replace(`${pathname}?${next.toString()}`, { scroll: false }),
+    );
   }
 
   if (!options.length && !bundles.length) return null;

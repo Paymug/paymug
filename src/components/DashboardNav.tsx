@@ -40,6 +40,7 @@ import { Skeleton } from "./Skeleton";
 
 export function DashboardNav({
   storeName,
+  storeUrl,
   stores,
   activeStoreId,
   userName,
@@ -282,6 +283,7 @@ export function DashboardNav({
           <Skeleton className="mx-6 my-3 h-5 w-32" />
         ) : (
           <DashboardEnvironmentSwitch
+            storeUrl={storeUrl}
             environment={environment}
             availability={environmentAvailability}
           />

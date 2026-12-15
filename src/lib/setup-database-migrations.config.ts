@@ -358,5 +358,12 @@ export const runtimeDatabaseMigrations: RuntimeDatabaseMigration[] = [
       "ALTER TABLE `orders` ADD `charge_amount` integer;",
       "ALTER TABLE `orders` ADD `charge_currency` text;"
     ]
+  },
+  {
+    "name": "0042_order_provider_payment.sql",
+    "statements": [
+      "ALTER TABLE `orders` ADD `provider_payment_id` text;",
+      "CREATE INDEX `orders_provider_payment_idx` ON `orders` (`provider_payment_id`);"
+    ]
   }
 ];

@@ -2,6 +2,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AlertCircleIcon,
+  SquareArrowUpRightIcon,
 } from "@hugeicons/core-free-icons";
 
 import Link from "next/link";
@@ -20,6 +21,7 @@ import {
 export function DashboardEnvironmentSwitch({
   environment: initialEnvironment,
   availability,
+  storeUrl,
 }: DashboardEnvironmentSwitchProps) {
   const router = useRouter();
   const [environment, setEnvironment] =
@@ -94,6 +96,18 @@ export function DashboardEnvironmentSwitch({
       )}
       <div className="flex min-h-7 items-center justify-between gap-3 text-sm font-medium text-[#333]">
         <span>{isLive ? "Live mode" : "Test mode"}</span>
+        {storeUrl && (
+          <a
+            href={storeUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="View store"
+            title="View store"
+            className="mr-auto text-[#85859d] transition hover:text-foreground"
+          >
+            <HugeiconsIcon icon={SquareArrowUpRightIcon} size={16} aria-hidden />
+          </a>
+        )}
         <button
           type="button"
           className={`relative inline-flex h-[1.15rem] w-[2.05rem] min-w-[2.05rem] shrink-0 cursor-pointer rounded-full border-0 p-0 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-65 ${

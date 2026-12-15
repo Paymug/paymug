@@ -1,7 +1,7 @@
 # Plugins
 
-Payment providers live here. PayPal and Stripe are always part of the build. SePay, Wise and ApiPay
-are optional.
+Payment providers live here. PayPal and Stripe are always part of the build. SePay, Wise, ApiPay,
+Vezmo and Whop are optional.
 
 PayPal and Stripe use `defineBuiltInPaymentProvider`: the plugin holds their name, keys and API calls,
 while their checkout screens, subscriptions and webhooks are still in `src/`.
@@ -19,6 +19,8 @@ An optional provider that is not listed is not part of the build.
 - A plugin imports only `@paymug/plugin-sdk`, `node:crypto` and its own files. The build fails otherwise.
 - It reads only the environment variables it declares, and calls only the hosts it declares (use `context.fetch`).
 - It never changes orders. The app checks amount and currency, then delivers the purchase.
+- When the provider's webhook has no order id (Vezmo), return `paymentId` from `createCheckout` and
+  `providerPaymentId` from `parseWebhook`.
 - `parseWebhook` must verify the sender and throw `WebhookSignatureError` when it is wrong.
 
 These rules keep plugins tidy. They are not a sandbox: list only code you trust.

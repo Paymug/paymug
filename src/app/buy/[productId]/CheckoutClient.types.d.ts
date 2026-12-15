@@ -1,4 +1,8 @@
 import type { CheckoutCustomData } from "@/lib/checkout-custom-data.types";
+import type {
+  ProviderFee,
+  TransactionFeeProduct,
+} from "@/lib/product-pricing.types";
 
 export interface CheckoutClientProps {
   storeId: string;
@@ -28,7 +32,10 @@ export interface CheckoutClientProps {
   initialEmail?: string;
   affiliateRef?: string;
   initialDiscountCode?: string;
-  initialTransactionFeeAmount: number;
+  /** Charged by methods without their own fee. */
+  storeFee: Omit<TransactionFeeProduct, "price">;
+  /** Methods with their own fee, by method id. */
+  providerFees?: Record<string, ProviderFee>;
   paypalClientId?: string;
   stripeEnabled: boolean;
   /** Set when the store sells through a ready payment provider plugin. */
@@ -39,8 +46,12 @@ export interface CheckoutClientProps {
     /** Set when this method charges in another currency. */
     conversion?: { currency: string; factor: number };
     transfer: boolean;
+    /** Its card form shows on the page instead of behind a button. */
+    cardForm: boolean;
   }>;
   mode: "sandbox" | "live";
+  /** Method ids in the seller's order: the first is picked at the start. */
+  methodOrder?: string[];
   currency: string;
   /** Recurring product subscription checkout. */
   isSubscription?: boolean;
@@ -88,4 +99,10 @@ export interface CompleteFreePurchaseResponse {
     deliveryContent?: string;
     paidAt?: string;
   };
+}
+
+export interface PaymentMethodTilesProps {
+  methods: Array<{ id: string; name: string; transfer?: boolean }>;
+  selected: string;
+  onSelect(id: string): void;
 }

@@ -258,6 +258,7 @@ export async function startInvoicePayment(
     throw new Error("This payment method is not set up");
   }
   const order = await newOrder();
+  const doneUrl = await successUrl(order.id);
   const session = await connection.plugin.createCheckout(connection.context, {
     orderId: order.id,
     productName,
@@ -265,13 +266,20 @@ export async function startInvoicePayment(
     currency: chosen.charge.currency,
     customerEmail: invoice.customerEmail,
     customerName: invoice.customerName || undefined,
-    successUrl: await successUrl(order.id),
+    successUrl: doneUrl,
     cancelUrl,
     webhookUrl: await absolute(
       getPluginWebhookPath(method, userId, environment),
     ),
   });
-  return { checkoutUrl: session.url, fields: session.fields };
+  if (session.paymentId) {
+    await updateOrder(order.id, { providerPaymentId: session.paymentId });
+  }
+  return {
+    checkoutUrl: session.url,
+    fields: session.fields,
+    embed: session.embed && { ...session.embed, successUrl: doneUrl },
+  };
 }
 
 /** What a printed or downloaded invoice says about paying it. */

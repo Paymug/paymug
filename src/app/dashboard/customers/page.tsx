@@ -11,6 +11,7 @@ import { listVisitorIdentities } from "@/lib/visitor-identities";
 import { listVisitorVisitMinutes } from "@/lib/visitor-analytics";
 import { toWallClockIso } from "@/lib/timezone";
 import { listOriginVisitsByEmail } from "@/lib/customer-origin";
+import { getTablePage } from "@/lib/table-preferences";
 import {
   dashboardFilterCookieName,
   parseDashboardFilterCookie,
@@ -23,7 +24,7 @@ import { buildCustomerSummaries } from "./customers-page.utils";
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: Promise<DashboardOverviewSearchParams>;
+  searchParams: Promise<DashboardOverviewSearchParams & { page?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) return null;
@@ -115,12 +116,28 @@ export default async function CustomersPage({
     defaultCurrency: store.currency,
   });
 
+  const { rows, page, total } = await getTablePage(
+    user.id,
+    "customers",
+    customers,
+    (await searchParams).page,
+  );
+  const stats = {
+    total,
+    new: customers.filter((customer) => {
+      const firstSeen = toWallClockIso(customer.firstSeen, user.timezone).slice(0, 10);
+      return firstSeen >= filter.startDate && firstSeen <= filter.endDate;
+    }).length,
+    returning: customers.filter((customer) => customer.isReturning).length,
+  };
+
   return (
     <div className={dashboardPageClass}>
       <CustomersWorkspace
-        customers={customers}
+        customers={rows}
+        page={page}
+        stats={stats}
         currency={store.currency}
-        range={{ startDate: filter.startDate, endDate: filter.endDate }}
       />
     </div>
   );

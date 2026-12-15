@@ -167,7 +167,7 @@ export function TableSkeleton({
   cellClassName = "px-4 py-3",
   minWidth,
   rows = rowCount,
-  bare = false,
+  stickyActions = false,
   local = false,
   className = "",
 }: {
@@ -180,7 +180,7 @@ export function TableSkeleton({
   cellClassName?: string;
   minWidth?: number;
   rows?: number;
-  bare?: boolean;
+  stickyActions?: boolean;
   /** Rows per page is saved in the browser, as on customer pages. */
   local?: boolean;
   className?: string;
@@ -192,7 +192,7 @@ export function TableSkeleton({
         table={table}
         total={0}
         loading
-        bare={bare}
+        stickyActions={stickyActions}
         className={className}
       >
         <table className={tableClassName} style={{ minWidth }}>

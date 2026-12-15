@@ -63,5 +63,8 @@ export interface DashboardOrderItem {
 }
 
 export interface OrdersWorkspaceProps {
+  /** Only the rows of `page`. */
   orders: DashboardOrderItem[];
+  page: number;
+  total: number;
 }

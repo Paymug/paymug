@@ -20,6 +20,7 @@ import {
   getProductBillingCadence,
   isSubscriptionProduct,
 } from "@/lib/product-billing";
+import { getProviderFee } from "@/lib/payment-fees";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { provisionPayPalSubscription } from "@/lib/paypal-subscriptions";
 import { createPendingSubscriptionOrder } from "@/lib/subscription-orders";
@@ -109,12 +110,23 @@ export async function POST(req: Request) {
       product.storeId,
       product.environment
     );
+    const providerFee = await getProviderFee(
+      product.storeId,
+      "paypal",
+      product.environment,
+    );
     const pricing = calculateCheckoutPricing(
       product,
       discount?.amount,
       checkoutPrice,
+      providerFee,
     );
-    const fullPricing = calculateCheckoutPricing(product, 0, checkoutPrice);
+    const fullPricing = calculateCheckoutPricing(
+      product,
+      0,
+      checkoutPrice,
+      providerFee,
+    );
     const discountPeriods = discount?.subscriptionPeriods;
     const recurringTotal = discountPeriods ? fullPricing.total : pricing.total;
     if (discountPeriods && pricing.total <= 0) {

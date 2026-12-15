@@ -23,8 +23,16 @@ function timeValue(value: string | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
-  const groups = new Map<string, DashboardOrderItem[]>();
+type GroupableOrder = Pick<
+  Order,
+  "customerEmail" | "productId" | "status" | "createdAt"
+>;
+
+/** The attempts shown as one row, newest row first. */
+export function groupOrderAttempts<Row extends GroupableOrder>(
+  items: Row[],
+): { representative: Row; attempts: Row[] }[] {
+  const groups = new Map<string, Row[]>();
   for (const item of items) {
     const key = `${item.customerEmail.trim().toLowerCase()}|${item.productId}`;
     const list = groups.get(key);
@@ -32,14 +40,14 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
     else groups.set(key, [item]);
   }
 
-  const merged: DashboardOrderItem[] = [];
+  const merged: { representative: Row; attempts: Row[] }[] = [];
   for (const list of groups.values()) {
     // Walk the attempts oldest → newest. A paid order closes the group, so any
     // activity after a payment starts a new group.
     const sorted = [...list].sort(
       (a, b) => timeValue(a.createdAt) - timeValue(b.createdAt),
     );
-    let current: DashboardOrderItem[] = [];
+    let current: Row[] = [];
     const flush = () => {
       if (current.length === 0) return;
       const paidOrders = current.filter((order) => order.status === "paid");
@@ -49,19 +57,7 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
             .reverse()
             .find((order) => order.status === "pending") ??
           current[current.length - 1];
-      const timeline = current.map((order) => ({
-        id: order.id,
-        status: order.status,
-        createdAt: order.createdAt,
-        paidAt: order.paidAt,
-        amount: order.amount,
-        currency: order.currency,
-        gateway: order.gateway,
-        source: order.source,
-        paymentFailureDetails: order.paymentFailureDetails,
-        transferReference: order.transferReference,
-      }));
-      merged.push({ ...representative, orderCount: current.length, timeline });
+      merged.push({ representative, attempts: current });
       current = [];
     };
     for (const order of sorted) {
@@ -72,8 +68,29 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
   }
 
   return merged.sort(
-    (a, b) => timeValue(b.createdAt) - timeValue(a.createdAt),
+    (a, b) =>
+      timeValue(b.representative.createdAt) -
+      timeValue(a.representative.createdAt),
   );
+}
+
+function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
+  return groupOrderAttempts(items).map(({ representative, attempts }) => ({
+    ...representative,
+    orderCount: attempts.length,
+    timeline: attempts.map((order) => ({
+      id: order.id,
+      status: order.status,
+      createdAt: order.createdAt,
+      paidAt: order.paidAt,
+      amount: order.amount,
+      currency: order.currency,
+      gateway: order.gateway,
+      source: order.source,
+      paymentFailureDetails: order.paymentFailureDetails,
+      transferReference: order.transferReference,
+    })),
+  }));
 }
 
 export async function buildDashboardOrderItems(

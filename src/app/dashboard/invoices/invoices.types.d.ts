@@ -17,7 +17,10 @@ export interface InvoiceLineDraft {
 }
 
 export interface InvoicesWorkspaceProps {
+  /** Only the rows of `page`. */
   invoices: ManualInvoice[];
+  page: number;
+  total: number;
 }
 
 export interface InvoiceEditorProps {

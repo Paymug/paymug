@@ -111,9 +111,11 @@ export function CategoriesWorkspace({
         </div>
       )}
 
-      <section className="mt-6 rounded-xl border border-[#e8e8ee] bg-white">
+      <section
+        className={`mt-6 ${orderedCategories.length ? "" : "rounded-xl border border-[#e8e8ee] bg-white"}`}
+      >
         {orderedCategories.length ? (
-          <DataTableFrame bare table={table} total={orderedCategories.length}>
+          <DataTableFrame stickyActions table={table} total={orderedCategories.length}>
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-[#e8e8ee] text-muted">

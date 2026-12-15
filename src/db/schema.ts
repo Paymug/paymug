@@ -416,6 +416,8 @@ export const orders = sqliteTable(
   stripeCheckoutSessionId: text("stripe_checkout_session_id"),
   stripePaymentIntentId: text("stripe_payment_intent_id"),
   gateway: text("gateway").$type<OrderGateway>().notNull().default("paypal"),
+  /** Set by payment plugins whose webhooks don't carry our order id. */
+  providerPaymentId: text("provider_payment_id"),
   variantId: text("variant_id"),
   variantName: text("variant_name"),
   source: text("source"),
@@ -438,6 +440,7 @@ export const orders = sqliteTable(
     githubAccessRevokedAt: text("github_access_revoked_at"),
   },
   (table) => [
+    index("orders_provider_payment_idx").on(table.providerPaymentId),
     uniqueIndex("orders_source_idx").on(
       table.userId,
       table.environment,

@@ -62,4 +62,7 @@ export interface FeatureRecordsResponse {
   records?: FeatureRecord[];
   record?: FeatureRecord;
   error?: string;
+  /** Sent when one page was asked for; `page` counts from 0. */
+  page?: number;
+  total?: number;
 }

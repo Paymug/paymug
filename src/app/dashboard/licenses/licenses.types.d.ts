@@ -26,7 +26,9 @@ export interface LicensesSummary {
 }
 
 export interface LicensesWorkspaceProps {
+  /** Only the rows of `page`. */
   licenses: LicenseRow[];
+  page: number;
   summary: LicensesSummary;
 }
 

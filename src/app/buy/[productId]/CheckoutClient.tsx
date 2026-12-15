@@ -8,6 +8,7 @@ import {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PayPalButtons } from "@/components/PayPalButtons";
+import { PluginCardCheckout } from "@/components/PluginCardCheckout";
 import { PluginCheckoutButton } from "@/components/PluginCheckoutButton";
 import { StripeCheckoutButton } from "@/components/StripeCheckoutButton";
 import { Button, Input } from "@/components/ui";
@@ -24,7 +25,7 @@ import {
   identifyAnalyticsVisitor,
 } from "@/components/visitor-analytics-tracker.utils";
 import { formatProductPageMoney } from "./product-page.utils";
-import { PaymentMethodLabel } from "./PaymentMethodLabel";
+import { PaymentMethodTiles } from "./PaymentMethodTiles";
 import type {
   CheckoutClientProps,
   CheckoutPricingPreview,
@@ -37,6 +38,8 @@ import { ExtraSeatsPicker } from "@/components/ExtraSeatsPicker";
 import { AbandonmentSurvey } from "@/components/AbandonmentSurvey";
 import { DEFAULT_ABANDONMENT_QUESTION } from "@/lib/abandonment";
 import { convertAmount } from "@/lib/currency.utils";
+import { useCheckoutUpdating } from "@/components/checkout-updating.utils";
+import { calculateFee } from "@/lib/product-pricing";
 
 export function CheckoutClient({
   storeId,
@@ -60,7 +63,9 @@ export function CheckoutClient({
   custom,
   affiliateRef,
   initialDiscountCode,
-  initialTransactionFeeAmount,
+  storeFee,
+  providerFees,
+  methodOrder = [],
   paypalClientId,
   stripeEnabled,
   pluginProviders = [],
@@ -78,11 +83,21 @@ export function CheckoutClient({
   // Set after mount so server and client render the same markup.
   const [trialDueDate, setTrialDueDate] = useState<string | null>(null);
   const hasTrial = isSubscription && trialDays > 0;
-  const severalMethods =
-    Number(stripeEnabled) +
-      Number(Boolean(paypalClientId)) +
-      pluginProviders.length >
-    1;
+  const rank = (id: string) => {
+    const index = methodOrder.indexOf(id);
+    return index < 0 ? methodOrder.length : index;
+  };
+  const methods = [
+    ...(paypalClientId ? [{ id: "paypal", name: "PayPal" }] : []),
+    ...(stripeEnabled ? [{ id: "stripe", name: "Stripe" }] : []),
+    ...pluginProviders,
+  ].sort((a, b) => rank(a.id) - rank(b.id));
+  const severalMethods = methods.length > 1;
+  const [picked, setPicked] = useState<string>();
+  const selected = methods.some((method) => method.id === picked)
+    ? picked!
+    : (methods[0]?.id ?? "");
+  const shows = (id: string) => !severalMethods || id === selected;
   useEffect(() => {
     if (!hasTrial) {
       setTrialDueDate(null);
@@ -137,12 +152,24 @@ export function CheckoutClient({
   const [submitting, setSubmitting] = useState(false);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
-  const [pricing, setPricing] = useState<CheckoutPricingPreview>({
+  // Fees depend on the method, so they are worked out from this below.
+  const fullPrice: CheckoutPricingPreview = {
     subtotal: productPrice,
     discountAmount: 0,
-    transactionFeeAmount: initialTransactionFeeAmount,
-    total: productPrice + initialTransactionFeeAmount,
-  });
+    transactionFeeAmount: 0,
+    total: productPrice,
+  };
+  const [price, setPricing] = useState<CheckoutPricingPreview>(fullPrice);
+  const net = price.subtotal - price.discountAmount;
+  const feeFor = (id: string) =>
+    calculateFee(net, storeFee, providerFees?.[id]);
+  // The summary shows the picked method's fee.
+  const shownFee = selected ? feeFor(selected) : calculateFee(net, storeFee);
+  const pricing = {
+    ...price,
+    transactionFeeAmount: shownFee,
+    total: net + shownFee,
+  };
   const discountRequestRef = useRef(0);
   const [emailPromptOpen, setEmailPromptOpen] = useState(false);
   const [promptEmail, setPromptEmail] = useState("");
@@ -152,6 +179,9 @@ export function CheckoutClient({
   );
 
   const emailOk = useMemo(() => isValidCheckoutEmail(email), [email]);
+  // Stays open once shown, so editing the email does not hide the fields.
+  const [detailsShown, setDetailsShown] = useState(emailOk);
+  if (emailOk && !detailsShown) setDetailsShown(true);
   const discountOk = !discountCode.trim() || discountStatus === "valid";
   const parsedAmount = useMemo(() => {
     if (!customAmountEnabled) return undefined;
@@ -164,9 +194,11 @@ export function CheckoutClient({
   const amountOk =
     !customAmountEnabled ||
     (parsedAmount !== undefined && parsedAmount === appliedAmount);
-  const paymentReady =
-    emailOk && discountOk && discountStatus !== "checking" && amountOk;
-  const paypalReady = discountOk && discountStatus !== "checking" && amountOk;
+  // Paying mid-reload would charge for the previous choice.
+  const updating = useCheckoutUpdating();
+  const paypalReady =
+    discountOk && discountStatus !== "checking" && amountOk && !updating;
+  const paymentReady = emailOk && paypalReady;
   const isFreePurchase = pricing.total === 0;
   const isForeverFreeSubscription =
     isSubscription && isFreePurchase && !discountPeriods;
@@ -206,12 +238,7 @@ export function CheckoutClient({
         setDiscountStatus("idle");
         setDiscountError(null);
         setDiscountPeriods(null);
-        setPricing({
-          subtotal: productPrice,
-          discountAmount: 0,
-          transactionFeeAmount: initialTransactionFeeAmount,
-          total: productPrice + initialTransactionFeeAmount,
-        });
+        setPricing(fullPrice);
         return;
       }
 
@@ -236,15 +263,10 @@ export function CheckoutClient({
         setDiscountError(
           error instanceof Error ? error.message : "Discount code is invalid",
         );
-        setPricing({
-          subtotal: productPrice,
-          discountAmount: 0,
-          transactionFeeAmount: initialTransactionFeeAmount,
-          total: productPrice + initialTransactionFeeAmount,
-        });
+        setPricing(fullPrice);
       }
     },
-    [custom, customAmount, initialTransactionFeeAmount, productId, productPrice],
+    [custom, customAmount, productId, productPrice],
   );
 
   useEffect(() => {
@@ -259,15 +281,9 @@ export function CheckoutClient({
       void applyDiscountCode(discountCode);
       return;
     }
-    setPricing({
-      subtotal: productPrice,
-      discountAmount: 0,
-      transactionFeeAmount: initialTransactionFeeAmount,
-      total: productPrice + initialTransactionFeeAmount,
-    });
+    setPricing(fullPrice);
   }, [
     configurationKey,
-    initialTransactionFeeAmount,
     productPrice,
   ]);
 
@@ -297,40 +313,17 @@ export function CheckoutClient({
     [router],
   );
 
-  /** Wording and look of one method's button when there are several. */
+  /** A converted amount is shown so the buyer knows what they will pay. */
   function choice(
     id: string,
-    name: string,
     conversion?: { currency: string; factor: number },
   ) {
-    // A converted amount is shown so the buyer knows what they will pay.
-    const money = (amount: number) =>
-      conversion
-        ? formatProductPageMoney(
-            convertAmount(amount, conversion),
-            conversion.currency,
-          )
-        : formatProductPageMoney(amount, currency);
-    const total = conversion ? ` · ${money(pricing.total)}` : "";
-    if (!severalMethods) {
-      return conversion ? { label: `Continue${total}` } : {};
-    }
-    return {
-      variant: "outline" as const,
-      label: (
-        <PaymentMethodLabel
-          id={id}
-          name={name}
-          verb={isSubscription ? "Subscribe" : "Pay"}
-          total={conversion ? money(pricing.total) : undefined}
-          fee={
-            pricing.transactionFeeAmount > 0
-              ? money(pricing.transactionFeeAmount)
-              : undefined
-          }
-        />
-      ),
-    };
+    if (!conversion) return {};
+    const total = formatProductPageMoney(
+      convertAmount(net + feeFor(id), conversion),
+      conversion.currency,
+    );
+    return { label: `Continue · ${total}` };
   }
 
   async function onComplete() {
@@ -421,6 +414,10 @@ export function CheckoutClient({
     resolve?.(value);
   }
 
+  const discountAllowed = !customAmountEnabled && !seatAddOn;
+  const discountLink = discountAllowed && !discountVisible;
+  const noteLink = allowNote && !noteVisible;
+
   return (
     <div className="divide-y divide-border">
       {!seatAddOn && (
@@ -446,63 +443,20 @@ export function CheckoutClient({
               : undefined
           }
         />
-        <Input
-          label="Name (optional)"
-          name="name"
-          autoComplete="name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="Jane Doe"
-        />
+        {detailsShown && (
+          <Input
+            label="Name (optional)"
+            name="name"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Jane Doe"
+          />
+        )}
           </>
         )}
 
-        {allowNote && (
-          <div className="space-y-2">
-            {noteVisible ? (
-              <div>
-                <label
-                  htmlFor="checkout-note"
-                  className="text-sm font-medium text-foreground"
-                >
-                  Note
-                </label>
-                <textarea
-                  id="checkout-note"
-                  name="note"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  maxLength={1000}
-                  rows={3}
-                  placeholder={
-                    notePlaceholder?.trim() || "Add any details for this order"
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-stone-400 focus:border-accent focus:ring-3 focus:ring-accent/25"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNoteVisible(false);
-                    setNote("");
-                  }}
-                  className="mt-1 w-fit cursor-pointer text-xs text-muted hover:text-foreground"
-                >
-                  Remove note
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setNoteVisible(true)}
-                className="w-fit cursor-pointer text-xs font-medium text-accent-dark hover:underline"
-              >
-                Add a note
-              </button>
-            )}
-          </div>
-        )}
-
-        {!seatAddOn && (
+        {!seatAddOn && detailsShown && (
         <label className="flex items-start gap-2 text-xs leading-5 text-muted">
           <input
             type="checkbox"
@@ -514,16 +468,33 @@ export function CheckoutClient({
         </label>
         )}
 
-        {customAmountEnabled || seatAddOn ? null :
-          !discountVisible ? (
-            <button
-              type="button"
-              onClick={() => setDiscountVisible(true)}
-              className="w-fit cursor-pointer text-xs font-medium text-accent-dark hover:underline"
-            >
-              Add discount code
-            </button>
-          ) : (
+        {(noteLink || discountLink) && (
+          <div className="flex items-center gap-3 text-xs font-medium text-accent-dark">
+            {discountLink && (
+              <button
+                type="button"
+                onClick={() => setDiscountVisible(true)}
+                className="cursor-pointer hover:underline"
+              >
+                Add discount code
+              </button>
+            )}
+            {noteLink && discountLink && (
+              <span aria-hidden className="h-3 w-px bg-border" />
+            )}
+            {noteLink && (
+              <button
+                type="button"
+                onClick={() => setNoteVisible(true)}
+                className="cursor-pointer hover:underline"
+              >
+                Add a note
+              </button>
+            )}
+          </div>
+        )}
+
+        {discountAllowed && discountVisible && (
             <div className="space-y-2">
               <Input
                 label="Discount code"
@@ -535,12 +506,7 @@ export function CheckoutClient({
                   setDiscountStatus("idle");
                   setDiscountError(null);
                   setDiscountPeriods(null);
-                  setPricing({
-                    subtotal: productPrice,
-                    discountAmount: 0,
-                    transactionFeeAmount: initialTransactionFeeAmount,
-                    total: productPrice + initialTransactionFeeAmount,
-                  });
+                  setPricing(fullPrice);
                 }}
                 onBlur={() => void applyDiscountCode(discountCode)}
                 placeholder="WELCOME10"
@@ -562,7 +528,40 @@ export function CheckoutClient({
                 </p>
               )}
             </div>
-          )}
+        )}
+
+        {allowNote && noteVisible && (
+          <div>
+            <label
+              htmlFor="checkout-note"
+              className="text-sm font-medium text-foreground"
+            >
+              Note
+            </label>
+            <textarea
+              id="checkout-note"
+              name="note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={1000}
+              rows={3}
+              placeholder={
+                notePlaceholder?.trim() || "Add any details for this order"
+              }
+              className="mt-1.5 w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm text-foreground outline-none transition placeholder:text-stone-400 focus:border-accent focus:ring-3 focus:ring-accent/25"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setNoteVisible(false);
+                setNote("");
+              }}
+              className="mt-1 w-fit cursor-pointer text-xs text-muted hover:text-foreground"
+            >
+              Remove note
+            </button>
+          </div>
+        )}
       </section>
       )}
 
@@ -609,11 +608,11 @@ export function CheckoutClient({
           <p className="text-xs text-muted">{billingSummary}</p>
         )}
         <div
-          // Several "Pay with" buttons are outlined, so no line above them.
-          className={`space-y-2 text-sm ${severalMethods && !isFreePurchase ? "" : "border-b border-border"}`}
+          // Above the method tiles the line runs the full width of the card.
+          className={`space-y-2 border-b border-border text-sm ${severalMethods && !isFreePurchase ? "-mx-6 px-6" : ""}`}
         >
           {seatAddOn ? (
-            <div className="flex items-start justify-between gap-4 mt-4">
+            <div className="mt-4 flex items-center gap-3">
               <ExtraSeatsPicker
                 key={extraSeats}
                 extraSeats={extraSeats}
@@ -637,7 +636,7 @@ export function CheckoutClient({
             </div>
           )}
           {extraSeatsEnabled && (
-            <div className="flex items-start justify-between gap-4 mt-4">
+            <div className="mt-4 flex items-center gap-3">
               <ExtraSeatsPicker
                 key={extraSeats}
                 extraSeats={extraSeats}
@@ -680,7 +679,10 @@ export function CheckoutClient({
               <span>{formatProductPageMoney(0, currency)}</span>
             </div>
           )}
-          <div className="flex items-center justify-between gap-4 py-3 font-semibold">
+          <div
+            aria-busy={updating}
+            className={`flex items-center justify-between gap-4 py-3 font-semibold ${updating ? "opacity-50" : ""}`}
+          >
             <span>
               {!isSubscription
                 ? "Total"
@@ -700,6 +702,15 @@ export function CheckoutClient({
             {completeError}
           </p>
         )}
+
+        {severalMethods &&
+          !(isFreePurchase && (!isSubscription || isForeverFreeSubscription)) && (
+            <PaymentMethodTiles
+              methods={methods}
+              selected={selected}
+              onSelect={setPicked}
+            />
+          )}
 
         {isFreePurchase && (!isSubscription || isForeverFreeSubscription) ? (
           <div className="space-y-2">
@@ -724,7 +735,7 @@ export function CheckoutClient({
           </div>
         ) : isSubscription ? (
           <div className="space-y-2">
-            {paypalClientId && (
+            {paypalClientId && shows("paypal") && (
               <button
                 type="button"
                 className={`${payPalButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
@@ -734,7 +745,7 @@ export function CheckoutClient({
                 {submitting ? "Redirecting to PayPal…" : "Subscribe with PayPal"}
               </button>
             )}
-            {stripeEnabled && (
+            {stripeEnabled && shows("stripe") && (
               <StripeCheckoutButton
                 productId={productId}
                 custom={checkoutCustom}
@@ -748,29 +759,34 @@ export function CheckoutClient({
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady || submitting}
                 label="Subscribe with Stripe"
-                {...choice("stripe", "Stripe")}
+                {...choice("stripe")}
               />
             )}
-            {pluginProviders.map((provider) => (
-              <PluginCheckoutButton
-                subscription
-                key={provider.id}
-                provider={provider}
-                {...choice(provider.id, provider.name, provider.conversion)}
-                productId={productId}
-                custom={checkoutCustom}
-                customerEmail={email.trim()}
-                customerName={name.trim() || undefined}
-                discountCode={
-                  discountStatus === "valid"
-                    ? discountCode.trim() || undefined
-                    : undefined
-                }
-                affiliateCode={affiliateRef}
-                marketingOptIn={marketingOptIn}
-                disabled={!paymentReady || submitting}
-              />
-            ))}
+            {pluginProviders.filter(({ id }) => shows(id)).map((provider) => {
+              const Checkout = provider.cardForm
+                ? PluginCardCheckout
+                : PluginCheckoutButton;
+              return (
+                <Checkout
+                  subscription
+                  key={provider.id}
+                  provider={provider}
+                  {...choice(provider.id, provider.conversion)}
+                  productId={productId}
+                  custom={checkoutCustom}
+                  customerEmail={email.trim()}
+                  customerName={name.trim() || undefined}
+                  discountCode={
+                    discountStatus === "valid"
+                      ? discountCode.trim() || undefined
+                      : undefined
+                  }
+                  affiliateCode={affiliateRef}
+                  marketingOptIn={marketingOptIn}
+                  disabled={!paymentReady || submitting}
+                />
+              );
+            })}
             {!stripeEnabled && !paypalClientId && !pluginProviders.length && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
                 No payment method is available for this subscription. A valid
@@ -785,7 +801,7 @@ export function CheckoutClient({
           </div>
         ) : (
           <>
-            {paypalClientId && (
+            {paypalClientId && shows("paypal") && (
               <PayPalButtons
                 productId={productId}
                 customAmount={customAmount}
@@ -802,12 +818,11 @@ export function CheckoutClient({
                 mode={mode}
                 currency={currency}
                 disabled={!paypalReady}
-                collapseCard={severalMethods}
                 onBeforeCapture={requestCheckoutEmail}
                 onSuccess={onSuccess}
               />
             )}
-            {stripeEnabled && (
+            {stripeEnabled && shows("stripe") && (
               <StripeCheckoutButton
                 productId={productId}
                 customAmount={customAmount}
@@ -821,29 +836,34 @@ export function CheckoutClient({
                 }
                 marketingOptIn={marketingOptIn}
                 disabled={!paymentReady}
-                {...choice("stripe", "Stripe")}
+                {...choice("stripe")}
               />
             )}
-            {pluginProviders.map((provider) => (
-              <PluginCheckoutButton
-                key={provider.id}
-                provider={provider}
-                {...choice(provider.id, provider.name, provider.conversion)}
-                productId={productId}
-                customAmount={customAmount}
-                custom={checkoutCustom}
-                customerEmail={email.trim()}
-                customerName={name.trim() || undefined}
-                discountCode={
-                  discountStatus === "valid"
-                    ? discountCode.trim() || undefined
-                    : undefined
-                }
-                affiliateCode={affiliateRef}
-                marketingOptIn={marketingOptIn}
-                disabled={!paymentReady}
-              />
-            ))}
+            {pluginProviders.filter(({ id }) => shows(id)).map((provider) => {
+              const Checkout = provider.cardForm
+                ? PluginCardCheckout
+                : PluginCheckoutButton;
+              return (
+                <Checkout
+                  key={provider.id}
+                  provider={provider}
+                  {...choice(provider.id, provider.conversion)}
+                  productId={productId}
+                  customAmount={customAmount}
+                  custom={checkoutCustom}
+                  customerEmail={email.trim()}
+                  customerName={name.trim() || undefined}
+                  discountCode={
+                    discountStatus === "valid"
+                      ? discountCode.trim() || undefined
+                      : undefined
+                  }
+                  affiliateCode={affiliateRef}
+                  marketingOptIn={marketingOptIn}
+                  disabled={!paymentReady}
+                />
+              );
+            })}
             {!stripeEnabled && !paypalClientId && !pluginProviders.length && (
               <p className="rounded-lg bg-[#f7f7f8] px-3 py-2 text-sm text-muted">
                 This seller hasn&apos;t connected a payment method yet. A valid

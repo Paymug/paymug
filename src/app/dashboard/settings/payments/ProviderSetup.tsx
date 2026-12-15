@@ -11,6 +11,7 @@ import { PluginSettingsForm } from "./PluginSettingsForm";
 import { PayPalConnectionCard } from "./PayPalConnectionCard";
 import { StripeConnectionCard } from "./StripeConnectionCard";
 import { PaymentSetupSection } from "./PaymentSetupSection";
+import { TransactionFeeForm } from "./TransactionFeeForm";
 import { fetchPaymentProvider } from "./payment-provider.utils";
 
 export function ProviderSetup({ id, name }: ProviderSetupProps) {
@@ -77,7 +78,7 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
     hasSettings && plugin?.sandbox.missingSettings.length === 0;
   return (
     <>
-      <p className="py-6 text-sm text-[#74748f]">Credentials come from environment variables and are never stored in the database.</p>
+      <p className="py-6 text-sm text-[#74748f]">Keys come from environment variables. Only a webhook secret made by the setup button is saved, encrypted.</p>
 
       {error && (
         <div className="mb-4">
@@ -119,6 +120,9 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
           ) : plugin ? (
             <PluginConnectionCard
               status={plugin.sandbox}
+              pluginId={plugin.id}
+              mode="sandbox"
+              onSaved={reloadPlugins}
               setupSteps={plugin.setupSteps}
               testPluginId={plugin.canTestWebhook ? plugin.id : undefined}
             />
@@ -145,10 +149,22 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
           ) : plugin ? (
             <PluginConnectionCard
               status={plugin.live}
+              pluginId={plugin.id}
+              mode="live"
+              onSaved={reloadPlugins}
               setupSteps={plugin.setupSteps}
             />
           ) : null}
         </PaymentSetupSection>
+
+      </section>
+
+      <section className="mt-4 rounded-2xl border border-[#e8e8ee] bg-white p-5 sm:p-6">
+        <h2 className="text-base font-medium text-[#333]">Transaction fee</h2>
+        <p className="mb-4 mt-1 text-sm text-[#85859d]">
+          Optional extra charge for buyers paying with {name}.
+        </p>
+        <TransactionFeeForm id={id} name={name} />
       </section>
     </>
   );

@@ -16,6 +16,7 @@ import { getPayPalCredentials } from "@/lib/payment-credentials";
 import { notifyInvoiceCreated } from "@/lib/notification-events";
 import { formatPaymentFailureDetails } from "@/lib/payment-failure.utils";
 import { createPayPalOrder } from "@paymug/plugin-paypal/api";
+import { getProviderFee } from "@/lib/payment-fees";
 import { calculateCheckoutPricing } from "@/lib/product-pricing";
 import { getProductPublicPath } from "@/lib/product-paths";
 import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
@@ -119,10 +120,16 @@ export async function POST(req: Request) {
       product.storeId,
       product.environment
     );
+    const providerFee = await getProviderFee(
+      product.storeId,
+      "paypal",
+      product.environment,
+    );
     const pricing = calculateCheckoutPricing(
       product,
       discount?.amount,
       checkoutPrice,
+      providerFee,
     );
     if (pricing.total === 0) {
       return jsonError("This purchase is free and does not require payment", 400);

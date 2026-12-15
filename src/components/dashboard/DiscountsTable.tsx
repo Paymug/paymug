@@ -1,18 +1,16 @@
 "use client";
 import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
-import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   MoreHorizontalIcon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatMoney } from "@/lib/format";
 import type { DiscountsTableProps } from "./DiscountsTable.types";
 import {
-  filterDiscounts,
   getDiscountAmountLabel,
   getDiscountStatus,
   getDiscountStatusLabel,
@@ -136,36 +134,29 @@ function RowMenu({
   );
 }
 
-const noColumns: never[] = [];
-
 export function DiscountsTable({
   records,
+  table,
+  total,
+  query,
+  status,
+  onQueryChange,
+  onStatusChange,
   busy,
   onEdit,
   onToggleStatus,
   onDuplicate,
   onDelete,
 }: DiscountsTableProps) {
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<DiscountStatusFilter>("all");
-  const visible = useMemo(
-    () => filterDiscounts(records, query, status),
-    [records, query, status],
-  );
-  const table = useDataTable("discounts", noColumns);
-
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border px-1 py-3">
         <label className="flex min-w-48 flex-1 items-center gap-2 text-sm text-muted">
           <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden />
           <input
             type="search"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              table.setPage(0);
-            }}
+            onChange={(event) => onQueryChange(event.target.value)}
             placeholder="Search discounts by name or code…"
             aria-label="Search discounts"
             className="w-full bg-transparent text-foreground outline-none placeholder:text-muted"
@@ -175,10 +166,9 @@ export function DiscountsTable({
           Status:
           <select
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as DiscountStatusFilter);
-              table.setPage(0);
-            }}
+            onChange={(event) =>
+              onStatusChange(event.target.value as DiscountStatusFilter)
+            }
             aria-label="Filter by status"
             className="cursor-pointer rounded-lg bg-transparent py-1 font-medium text-foreground outline-none"
           >
@@ -190,7 +180,7 @@ export function DiscountsTable({
           </select>
         </label>
       </div>
-      <DataTableFrame bare table={table} total={visible.length}>
+      <DataTableFrame stickyActions table={table} total={total}>
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="border-b border-border text-muted">
@@ -204,14 +194,14 @@ export function DiscountsTable({
             </tr>
           </thead>
           <tbody>
-            {visible.length === 0 && (
+            {records.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-4 py-10 text-center text-muted">
                   No discounts match your search.
                 </td>
               </tr>
             )}
-            {table.pageRows(visible).map((record) => {
+            {records.map((record) => {
               const state = getDiscountStatus(record);
               const name = record.subtitle || record.title;
               const amount = getDiscountAmountLabel(record, formatMoney);
