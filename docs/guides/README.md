@@ -18,6 +18,7 @@ These guides explain how to use Paymug as a seller or operator.
 
 ## Common tasks
 
+- [Embed checkout on your website](embed.md)
 - [Licenses](licenses.md)
 - [API keys](api-keys.md)
 - [Migrate from Lemon Squeezy](migrate-from-lemonsqueezy.md)

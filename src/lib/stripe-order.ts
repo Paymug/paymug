@@ -66,7 +66,7 @@ export async function completeStripeOrder(
   }
   // Before marking the order paid, so a failure here is retried by the next
   // success redirect or webhook delivery instead of being skipped as "paid".
-  await ensureStripeSubscriptionRecord(session, order);
+  const subscription = await ensureStripeSubscriptionRecord(session, order);
   const updated = await updateOrder(order.id, {
     status: "paid",
     amount: session.amount_total ?? order.amount,
@@ -80,7 +80,8 @@ export async function completeStripeOrder(
   const product = await findProductForOrder(order);
   await completeCommerceFeatures(updated, product);
   const license = await getOrderLicense(updated.userId, updated.id);
-  await notifyPaymentReceived(updated);
+  // A subscription's first payment is told in "New subscription".
+  if (!subscription) await notifyPaymentReceived(updated);
   await sendStoreOrderPaymentEmail({ order: updated });
   await sendPurchaseConfirmationEmail({
     order: updated,

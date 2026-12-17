@@ -17,6 +17,8 @@ export function PluginCardCheckout({
   disabled,
   label: _label,
   variant: _variant,
+  display: _display,
+  onWaiting: _onWaiting,
   ...details
 }: PluginCheckoutButtonProps) {
   // The form belongs to these details: a change needs a new checkout.

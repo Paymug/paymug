@@ -18,6 +18,7 @@ export function formatProductPageMoney(
 export function buildProductSlugRedirectPath(
   product: Pick<Product, "id" | "slug" | "environment">,
   searchParams: CheckoutSearchParams,
+  pathFor = getProductPublicPath,
 ): string {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(searchParams)) {
@@ -27,7 +28,21 @@ export function buildProductSlugRedirectPath(
       query.set(key, value);
     }
   }
-  const productPath = getProductPublicPath(product);
+  const productPath = pathFor(product);
   const queryString = query.toString();
   return queryString ? `${productPath}?${queryString}` : productPath;
+}
+
+/** The product page sends an id address to the slug one; the embed keeps the id. */
+export function needsSlugRedirect(
+  product: Pick<Product, "id" | "slug">,
+  address: string,
+  followSlug = true,
+): boolean {
+  return Boolean(
+    followSlug &&
+      product.slug &&
+      address === product.id &&
+      product.slug !== product.id,
+  );
 }

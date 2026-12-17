@@ -12,6 +12,7 @@ export const dashboardFeatureKeys: DashboardFeatureKey[] = [
   "affiliate-referrals",
   "affiliate-payouts",
   "pages",
+  "payment-reports",
 ];
 
 export function isDashboardFeatureKey(

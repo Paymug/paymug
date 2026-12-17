@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { AppIcon } from "@/components/dashboard/Icon";
 import { StoreSubscribeForm } from "@/components/StoreSubscribeForm";
 import { StorefrontFooter } from "@/components/StorefrontFooter";
+import { TransactionFeeNotice } from "@/components/TransactionFeeNotice";
 import { StorefrontNavigation } from "@/components/StorefrontNavigation";
 import { StorefrontNotifications } from "@/components/StorefrontNotifications";
 import { StoreTestModeRibbon } from "@/components/StoreTestModeRibbon";
@@ -201,6 +202,7 @@ export default async function StorefrontPage({
         pages={footerPages}
         basePath={storefrontBasePath}
       />
+      <TransactionFeeNotice store={store} products={products} />
     </div>
   );
 }

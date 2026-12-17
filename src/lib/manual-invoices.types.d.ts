@@ -48,4 +48,6 @@ export interface ManualInvoice {
   customerName: string;
   createdAt: string;
   paidAt?: string;
+  /** How it was paid, kept when the payment settles it. */
+  paidWith?: { gateway: string; reference: string };
 }

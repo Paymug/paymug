@@ -248,6 +248,7 @@ export async function POST(req: Request) {
       });
       return Response.json({
         recordId: record.id,
+        orderId,
         approvalUrl: provisioned.approvalUrl,
       });
     } catch (error) {

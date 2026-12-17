@@ -69,18 +69,19 @@ export async function startPayPalSubscriptionCheckout(input: {
   discountCode?: string;
   affiliateCode?: string;
   marketingOptIn?: boolean;
-}): Promise<string> {
+}): Promise<{ approvalUrl: string; orderId?: string }> {
   const response = await fetch("/api/payments/paypal/create-subscription", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
   const data = (await response.json()) as {
+    orderId?: string;
     approvalUrl?: string;
     error?: string;
   };
   if (!response.ok || !data.approvalUrl) {
     throw new Error(data.error || "Could not start subscription");
   }
-  return data.approvalUrl;
+  return { approvalUrl: data.approvalUrl, orderId: data.orderId };
 }

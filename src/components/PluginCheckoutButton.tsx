@@ -10,29 +10,47 @@ import {
 import type { PluginCheckoutButtonProps } from "./PluginCheckoutButton.types";
 import { CardForm } from "./CardForm";
 import type { CardFormCheckout } from "./card-form.types";
+import { opensProviderPage } from "@/lib/checkout-display.utils";
+import { openPaymentTab } from "./payment-tab.utils";
+import { PaymentWaiting } from "./PaymentWaiting";
 
 export function PluginCheckoutButton({
   provider,
   disabled,
   label,
   variant = "primary",
+  display,
+  onWaiting,
   ...details
 }: PluginCheckoutButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [card, setCard] = useState<{ form: CardFormCheckout; pageUrl: string }>();
 
+  const [waitingFor, setWaitingFor] = useState<string>();
+
+  function wait(orderId: string | undefined) {
+    setWaitingFor(orderId);
+    onWaiting?.(Boolean(orderId));
+  }
+
   async function checkout() {
     setLoading(true);
     setError(null);
+    const tab = openPaymentTab(display);
     try {
       const session = await createPluginCheckout(provider.id, details);
-      if (session.embed) {
+      if (session.embed && !opensProviderPage(display)) {
         setCard({ form: session.embed, pageUrl: session.checkoutUrl });
       } else {
-        openCheckout(session);
+        openCheckout(session, tab);
+        if (tab) {
+          wait(session.orderId);
+          setLoading(false);
+        }
       }
     } catch (checkoutError) {
+      tab?.close();
       setError(
         checkoutError instanceof Error
           ? checkoutError.message
@@ -40,6 +58,12 @@ export function PluginCheckoutButton({
       );
       setLoading(false);
     }
+  }
+
+  if (waitingFor) {
+    return (
+      <PaymentWaiting orderId={waitingFor} onCancel={() => wait(undefined)} />
+    );
   }
 
   return (

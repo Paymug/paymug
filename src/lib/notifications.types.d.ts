@@ -7,6 +7,7 @@ export type NotificationType =
   | "payment_received"
   | "order_completed"
   | "payment_failed"
+  | "payment_issue"
   | "payment_refunded"
   | "affiliate_applied"
   | "subscription_created"
@@ -41,6 +42,8 @@ export interface PayPalSubscriptionNotificationInput {
   record: FeatureRecord;
   event: PayPalWebhookEvent;
   isNewPayment: boolean;
+  /** True for the payment that starts the subscription. */
+  isFirstPayment?: boolean;
 }
 
 export interface OrderPaymentFailureInput {

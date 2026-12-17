@@ -13,6 +13,7 @@ You are reading the public AI guide for Paymug. This file is published at
 - [Product overview](/docs/product-overview.md)
 - [Setup and test environment](/docs/setup-and-test-environment.md)
 - [Feature recipes](/docs/feature-recipes.md)
+- [Embed workflows](/docs/embed-workflows.md)
 - [License activation](/docs/license-activation.md)
 - [API reference](/docs/api-reference.md)
 - [API workflows](/docs/api-workflows.md)

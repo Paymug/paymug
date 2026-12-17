@@ -666,6 +666,9 @@ export async function processPayPalSubscriptionWebhook(
     record: updatedRecord || record,
     event: input.event,
     isNewPayment,
+    isFirstPayment:
+      Number(record.data.paymentsReceived || 0) === 0 &&
+      !record.data.trialStartedAt,
   });
   if (isNewPayment) {
     await sendStoreSubscriptionPaymentEmail({

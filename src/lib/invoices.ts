@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import {
   getInvoicePaymentInstructions,
   listInvoiceMethods,
+  listStoreInvoiceMethods,
 } from "./invoice-payments";
 import { getRequestOrigin } from "./request-origin.utils";
 import { getRuntimeAbsoluteUrl } from "./runtime-env";
@@ -24,6 +25,7 @@ import type { ManualInvoice } from "./manual-invoices.types";
 import { resolveProductConfiguration } from "./product-configurations";
 import { formatMoney } from "./format";
 import { getStoreById } from "./stores";
+import { getGatewayName } from "./payment-plugins/registry";
 import type { Order, Product } from "./types";
 import type {
   Invoice,
@@ -142,11 +144,13 @@ async function buildInvoice(order: Order): Promise<Invoice> {
       (subtotal - order.discountAmount + order.transactionFeeAmount),
     total: order.amount,
     gateway: order.gateway,
+    gatewayName: getGatewayName(order.gateway),
     environment: order.environment,
     paymentReference:
       order.paypalCaptureId ||
       order.stripePaymentIntentId ||
       order.paypalOrderId ||
+      order.providerPaymentId ||
       undefined,
   };
 }
@@ -178,7 +182,11 @@ async function buildFromManual(manual: ManualInvoice): Promise<Invoice> {
     transactionFeeAmount: 0,
     adjustmentAmount: 0,
     total: manual.total,
-    gateway: "manual",
+    gateway: (manual.paidWith?.gateway ?? "manual") as Order["gateway"],
+    gatewayName: manual.paidWith
+      ? getGatewayName(manual.paidWith.gateway)
+      : undefined,
+    paymentReference: manual.paidWith?.reference || undefined,
     environment: manual.environment,
     manual: true,
   };
@@ -210,13 +218,21 @@ export async function getInvoiceAccess(
   const manual = order ? undefined : await findManualInvoice(orderId);
   const owner = order || manual;
   if (!owner) return null;
-  const role = await getInvoiceViewer(owner);
+  // Anyone holding the link may see and pay an unpaid invoice. A paid one
+  // shows how it was paid, so it stays with its seller and customer.
+  const unpaid = order
+    ? isInvoicePayable(order.status)
+    : manual!.status !== "paid";
+  const role = (await getInvoiceViewer(owner)) ?? (unpaid ? "guest" : undefined);
   if (!role) return null;
   if (order) {
     return {
       invoice: await buildInvoice(order),
       role,
-      payable: role === "customer" && isInvoicePayable(order.status),
+      payable: role !== "merchant" && isInvoicePayable(order.status),
+      orderMethods: isInvoicePayable(order.status)
+        ? await listOrderMethods(order)
+        : undefined,
     };
   }
   const invoice = await buildFromManual(manual!);
@@ -235,6 +251,22 @@ export async function getInvoiceAccess(
     payable: paymentMethods.length > 0 && Boolean(manual!.customerEmail),
     paymentMethods,
   };
+}
+
+/** Methods the store takes, the order's own first. */
+async function listOrderMethods(order: Order) {
+  if (!order.storeId) return [];
+  const methods = await listStoreInvoiceMethods({
+    userId: order.userId,
+    storeId: order.storeId,
+    environment: order.environment,
+  }).catch(() => []);
+  return methods
+    .map(({ id, name }) => ({ id, name }))
+    .sort(
+      (a, b) =>
+        Number(b.id === order.gateway) - Number(a.id === order.gateway),
+    );
 }
 
 /** Where the customer should go to pay an unpaid invoice. */

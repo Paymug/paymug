@@ -1,3 +1,4 @@
+import type { CheckoutDisplays } from "./checkout-display.types";
 import type { ProviderFee } from "./product-pricing.types";
 import type { ProductFile } from "./product-files.types";
 import type { Order } from "./types";
@@ -27,6 +28,7 @@ export interface CustomerPortalSeatAddOn {
   stripeEnabled: boolean;
   mode: "sandbox" | "live";
   providerFees: Record<string, ProviderFee>;
+  displays: CheckoutDisplays;
   methodOrder: string[];
   label: string;
   tiers: ProductExtraSeatTier[];

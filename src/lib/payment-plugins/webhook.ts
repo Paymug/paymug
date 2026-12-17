@@ -39,7 +39,9 @@ export async function handlePluginWebhook(
         if (!record || record.data.pluginProvider !== provider) {
           throw new Error("Subscription not found");
         }
-        await syncPluginSubscription(record.id, request.url);
+        await syncPluginSubscription(record.id, request.url, {
+          recordCharges: event.recordCharges !== false,
+        });
       }
     }
     return Response.json({ success: true });

@@ -5,13 +5,16 @@ import {
   buttonBaseClass,
   buttonVariantClasses,
 } from "@/components/ui.styles";
+import { leaveEmbed } from "@/components/embed-bridge.utils";
 
 export function AutoRedirect({
   url,
   seconds = 3,
+  embedded = false,
 }: {
   url: string;
   seconds?: number;
+  embedded?: boolean;
 }) {
   const [remaining, setRemaining] = useState(seconds);
   const [cancelled, setCancelled] = useState(false);
@@ -19,7 +22,7 @@ export function AutoRedirect({
   useEffect(() => {
     if (cancelled) return;
     if (remaining <= 0) {
-      window.location.assign(url);
+      if (!leaveEmbed(url)) window.location.assign(url);
       return;
     }
     const timer = window.setTimeout(() => setRemaining((value) => value - 1), 1000);
@@ -36,6 +39,7 @@ export function AutoRedirect({
       <div className="flex flex-wrap justify-center gap-2">
         <a
           href={url}
+          target={embedded ? "_top" : undefined}
           className={`${buttonBaseClass} ${buttonVariantClasses.primary}`}
         >
           Continue

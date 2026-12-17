@@ -62,3 +62,64 @@ test("subscription Checkout Session carries recurring, trial and discount params
     globalThis.fetch = original;
   }
 });
+
+test("embedded Checkout Session asks for the on-page form and no return pages", async () => {
+  const { createStripeCheckoutSession, EMBEDDED_API_VERSION } = await import(
+    "@paymug/plugin-stripe/api"
+  );
+  const original = globalThis.fetch;
+  let body: URLSearchParams | undefined;
+  let headers: Record<string, string> = {};
+  globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+    body = init?.body as URLSearchParams;
+    headers = init?.headers as Record<string, string>;
+    return new Response(
+      JSON.stringify({ id: "cs_1", url: null, client_secret: "cs_1_secret_x", metadata: {} }),
+    );
+  }) as typeof fetch;
+  const input = {
+    secretKey: "sk_test_x",
+    mode: "sandbox" as const,
+    orderId: "o1",
+    productName: "Pro",
+    amountCents: 1000,
+    currency: "USD",
+    customerEmail: "a@x.com",
+    successUrl: "https://s",
+    cancelUrl: "https://c",
+  };
+  try {
+    const session = await createStripeCheckoutSession({ ...input, embedded: true });
+    assert.equal(session.client_secret, "cs_1_secret_x");
+    assert.equal(body?.get("ui_mode"), "embedded");
+    assert.equal(body?.get("redirect_on_completion"), "never");
+    assert.equal(body?.get("success_url"), null);
+    assert.equal(body?.get("cancel_url"), null);
+    assert.equal(headers["Stripe-Version"], EMBEDDED_API_VERSION);
+    // The hosted page keeps its return pages and today's API version.
+    await createStripeCheckoutSession(input);
+    assert.equal(body?.get("ui_mode"), null);
+    assert.equal(body?.get("success_url"), "https://s");
+    assert.equal(headers["Stripe-Version"], undefined);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("registering a wallet domain posts the domain to Stripe", async () => {
+  const { registerStripePaymentDomain } = await import("@paymug/plugin-stripe/api");
+  const original = globalThis.fetch;
+  let seen: { path: string; body: string } | undefined;
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    seen = { path: new URL(url).pathname, body: String(init?.body) };
+    return new Response(JSON.stringify({ id: "pmd_1", enabled: true }));
+  }) as typeof fetch;
+  try {
+    const result = await registerStripePaymentDomain("sk_test_x", "store.example.com");
+    assert.deepEqual(result, { id: "pmd_1", enabled: true });
+    assert.equal(seen?.path, "/v1/payment_method_domains");
+    assert.equal(seen?.body, "domain_name=store.example.com");
+  } finally {
+    globalThis.fetch = original;
+  }
+});

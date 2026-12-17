@@ -1,4 +1,6 @@
 import { getSessionUser } from "@/lib/auth";
+import { getCheckoutDisplay, saveCheckoutDisplay } from "@/lib/checkout-display";
+import { getCheckoutDisplayOptions } from "@/lib/checkout-display.utils";
 import { getProviderFee, saveProviderFee } from "@/lib/payment-fees";
 import { saveCountryRule } from "@/lib/payment-methods";
 import { getPlugin } from "@/lib/payment-plugins/registry";
@@ -90,7 +92,7 @@ export async function PATCH(
   }
 }
 
-/** The provider's transaction fee and what to prefill it with. */
+/** The provider's transaction fee and what to prefill it with, and how it opens. */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ provider: string }> },
@@ -105,6 +107,8 @@ export async function GET(
     fee: await getProviderFee(store.id, plugin.id, user.environment),
     typical: plugin.typicalFee,
     currency: store.currency,
+    display: await getCheckoutDisplay(store.id, plugin.id, user.environment),
+    displayOptions: getCheckoutDisplayOptions(plugin),
   });
 }
 
@@ -127,6 +131,16 @@ export async function PUT(
         plugin.id,
         user.environment,
         body.fee,
+      ),
+    });
+  }
+  if (body && typeof body === "object" && "display" in body) {
+    return Response.json({
+      display: await saveCheckoutDisplay(
+        store.id,
+        plugin.id,
+        user.environment,
+        body.display,
       ),
     });
   }

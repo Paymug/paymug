@@ -45,11 +45,13 @@ import { MultiSelectDropdown } from "./MultiSelectDropdown";
 import { ExtraSeatsEditor } from "./ExtraSeatsEditor";
 import { ProductConfigurationEditor } from "./ProductConfigurationEditor";
 import { modePath } from "@/lib/store-mode.utils";
+import { ProductEmbedSection } from "./ProductEmbedSection";
 
 export function ProductForm({
   product,
   storeCurrency,
   categories,
+  embedOrigin,
 }: ProductFormProps) {
   const router = useRouter();
   const [name, setName] = useState(product?.name || "");
@@ -964,6 +966,15 @@ export function ProductForm({
             </div>
           ) : null}
         </div>
+
+        {productId && (
+          <ProductEmbedSection
+            product={productId}
+            environment={product?.environment ?? "live"}
+            published={status === "published"}
+            origin={embedOrigin}
+          />
+        )}
 
         <div className="flex flex-col py-3 sticky bottom-0 bg-white">
           {autosaveStatus !== "idle" && (

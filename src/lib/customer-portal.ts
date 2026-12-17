@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getCheckoutDisplays } from "@/lib/checkout-display";
+import type { CheckoutDisplays } from "@/lib/checkout-display.types";
 import { getProviderFees } from "@/lib/payment-fees";
 import type { ProviderFee } from "@/lib/product-pricing.types";
 
@@ -89,6 +91,7 @@ export async function getCustomerPortalData(
       stripeEnabled: boolean;
       mode: "sandbox" | "live";
       providerFees: Record<string, ProviderFee>;
+      displays: CheckoutDisplays;
       methodOrder: string[];
     }
   >();
@@ -117,6 +120,11 @@ export async function getCustomerPortalData(
         stripeEnabled: Boolean(stripe),
         mode: paypal?.mode || stripe?.mode || product.environment,
         methodOrder: methods,
+        displays: await getCheckoutDisplays(
+          store.id,
+          methods,
+          product.environment,
+        ),
         providerFees: await getProviderFees(
           store.id,
           methods,

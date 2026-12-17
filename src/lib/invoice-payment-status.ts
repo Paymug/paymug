@@ -17,5 +17,16 @@ export async function markInvoicePaidByOrder(order: Order) {
     console.warn(`Payment ${order.id} does not cover invoice ${invoice.number}`);
     return;
   }
-  await updateManualInvoice(invoice, { status: "paid" });
+  await updateManualInvoice(invoice, {
+    status: "paid",
+    paidWith: {
+      gateway: order.gateway,
+      reference:
+        order.paypalCaptureId ||
+        order.stripePaymentIntentId ||
+        order.paypalOrderId ||
+        order.providerPaymentId ||
+        "",
+    },
+  });
 }

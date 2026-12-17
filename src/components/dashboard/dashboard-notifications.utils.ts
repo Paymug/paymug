@@ -17,7 +17,11 @@ export function formatNotificationAge(createdAt: string, timeZone: string) {
 }
 
 export function getNotificationAccentClass(type: NotificationType) {
-  if (type === "payment_failed" || type === "payment_refunded") {
+  if (
+    type === "payment_failed" ||
+    type === "payment_refunded" ||
+    type === "payment_issue"
+  ) {
     return "bg-[#f14e76]";
   }
   if (

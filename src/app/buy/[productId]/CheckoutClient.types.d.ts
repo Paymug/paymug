@@ -1,3 +1,4 @@
+import type { CheckoutDisplays } from "@/lib/checkout-display.types";
 import type { CheckoutCustomData } from "@/lib/checkout-custom-data.types";
 import type {
   ProviderFee,
@@ -30,12 +31,16 @@ export interface CheckoutClientProps {
   lockedEmail?: string;
   /** Prefills the email field from `?email=`; the buyer can still edit it. */
   initialEmail?: string;
+  /** Preselects a payment method from `?method=`; ignored when unavailable. */
+  initialMethod?: string;
   affiliateRef?: string;
   initialDiscountCode?: string;
   /** Charged by methods without their own fee. */
   storeFee: Omit<TransactionFeeProduct, "price">;
   /** Methods with their own fee, by method id. */
   providerFees?: Record<string, ProviderFee>;
+  /** Methods with a saved "How it opens" choice, by method id. */
+  displays?: CheckoutDisplays;
   paypalClientId?: string;
   stripeEnabled: boolean;
   /** Set when the store sells through a ready payment provider plugin. */

@@ -1,12 +1,21 @@
 "use client";
+import { ReportIssueButton } from "@/components/ReportIssueButton";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   RefreshIcon,
   Undo02Icon,
 } from "@hugeicons/core-free-icons";
 
+import { createPortal } from "react-dom";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { PayPalButtons } from "@/components/PayPalButtons";
 import { PluginCardCheckout } from "@/components/PluginCardCheckout";
 import { PluginCheckoutButton } from "@/components/PluginCheckoutButton";
@@ -40,6 +49,14 @@ import { DEFAULT_ABANDONMENT_QUESTION } from "@/lib/abandonment";
 import { convertAmount } from "@/lib/currency.utils";
 import { useCheckoutUpdating } from "@/components/checkout-updating.utils";
 import { calculateFee } from "@/lib/product-pricing";
+import {
+  isEmbedPage,
+  successPagePath,
+  useEmbedOverlay,
+} from "@/components/embed-bridge.utils";
+import { openCheckout } from "@/components/plugin-checkout-button.utils";
+import { openPaymentTab } from "@/components/payment-tab.utils";
+import { PaymentWaiting } from "@/components/PaymentWaiting";
 
 export function CheckoutClient({
   storeId,
@@ -55,6 +72,7 @@ export function CheckoutClient({
   onExtraSeatsChange,
   lockedEmail,
   initialEmail,
+  initialMethod,
   defaultProductPrice,
   customAmountEnabled,
   allowNote,
@@ -65,6 +83,7 @@ export function CheckoutClient({
   initialDiscountCode,
   storeFee,
   providerFees,
+  displays,
   methodOrder = [],
   paypalClientId,
   stripeEnabled,
@@ -93,7 +112,7 @@ export function CheckoutClient({
     ...pluginProviders,
   ].sort((a, b) => rank(a.id) - rank(b.id));
   const severalMethods = methods.length > 1;
-  const [picked, setPicked] = useState<string>();
+  const [picked, setPicked] = useState<string | undefined>(initialMethod);
   const selected = methods.some((method) => method.id === picked)
     ? picked!
     : (methods[0]?.id ?? "");
@@ -152,6 +171,8 @@ export function CheckoutClient({
   const [submitting, setSubmitting] = useState(false);
   const [orderCompleted, setOrderCompleted] = useState(false);
   const [completeError, setCompleteError] = useState<string | null>(null);
+  // Set while a PayPal subscription is approved in another tab.
+  const [paypalWaiting, setPaypalWaiting] = useState<string>();
   // Fees depend on the method, so they are worked out from this below.
   const fullPrice: CheckoutPricingPreview = {
     subtotal: productPrice,
@@ -177,6 +198,7 @@ export function CheckoutClient({
   const emailPromptResolveRef = useRef<((value: string | null) => void) | null>(
     null,
   );
+  useEmbedOverlay(emailPromptOpen);
 
   const emailOk = useMemo(() => isValidCheckoutEmail(email), [email]);
   // Stays open once shown, so editing the email does not hide the fields.
@@ -293,7 +315,8 @@ export function CheckoutClient({
   }, [productId, affiliateRef]);
 
   useEffect(() => {
-    if (!emailOk) return;
+    // A third-party box has no visitor id of its own to identify.
+    if (!emailOk || isEmbedPage()) return;
     const trimmedEmail = email.trim().toLowerCase();
     const timeout = window.setTimeout(() => {
       void identifyAnalyticsVisitor({
@@ -308,7 +331,7 @@ export function CheckoutClient({
   const onSuccess = useCallback(
     (orderId: string) => {
       setOrderCompleted(true);
-      router.push(`/checkout/success?orderId=${orderId}`);
+      router.push(successPagePath(orderId));
     },
     [router],
   );
@@ -344,7 +367,7 @@ export function CheckoutClient({
         marketingOptIn,
       });
       setOrderCompleted(true);
-      router.push(`/checkout/success?orderId=${order.id}`);
+      router.push(successPagePath(order.id));
     } catch (error) {
       setCompleteError(
         error instanceof Error ? error.message : "Could not complete purchase",
@@ -356,8 +379,9 @@ export function CheckoutClient({
   async function onSubscribeWithPayPal() {
     setSubmitting(true);
     setCompleteError(null);
+    const tab = openPaymentTab(displays?.paypal);
     try {
-      const approvalUrl = await startPayPalSubscriptionCheckout({
+      const { approvalUrl, orderId } = await startPayPalSubscriptionCheckout({
         productId,
         custom: checkoutCustom,
         customerEmail: email.trim(),
@@ -370,8 +394,13 @@ export function CheckoutClient({
         marketingOptIn,
       });
       setOrderCompleted(true);
-      window.location.assign(approvalUrl);
+      openCheckout({ checkoutUrl: approvalUrl }, tab);
+      if (tab) {
+        setPaypalWaiting(orderId);
+        setSubmitting(false);
+      }
     } catch (error) {
+      tab?.close();
       setCompleteError(
         error instanceof Error
           ? error.message
@@ -417,6 +446,10 @@ export function CheckoutClient({
   const discountAllowed = !customAmountEnabled && !seatAddOn;
   const discountLink = discountAllowed && !discountVisible;
   const noteLink = allowNote && !noteVisible;
+
+  /** The embed hides its form behind a pop-up, which must sit outside it. */
+  const inBody = (node: ReactNode) =>
+    isEmbedPage() ? createPortal(node, document.body) : node;
 
   return (
     <div className="divide-y divide-border">
@@ -664,7 +697,10 @@ export function CheckoutClient({
           )}
           {pricing.transactionFeeAmount > 0 && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted">Transaction fee</span>
+              <span className="text-muted">
+                {methods.find((method) => method.id === selected)?.name}{" "}
+                transaction fee
+              </span>
               <span>
                 {formatProductPageMoney(
                   pricing.transactionFeeAmount,
@@ -735,7 +771,16 @@ export function CheckoutClient({
           </div>
         ) : isSubscription ? (
           <div className="space-y-2">
-            {paypalClientId && shows("paypal") && (
+            {paypalClientId && shows("paypal") && paypalWaiting && (
+              <PaymentWaiting
+                orderId={paypalWaiting}
+                onCancel={() => {
+                  setPaypalWaiting(undefined);
+                  setOrderCompleted(false);
+                }}
+              />
+            )}
+            {paypalClientId && shows("paypal") && !paypalWaiting && (
               <button
                 type="button"
                 className={`${payPalButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
@@ -756,16 +801,22 @@ export function CheckoutClient({
                     ? discountCode.trim() || undefined
                     : undefined
                 }
+                affiliateCode={affiliateRef}
                 marketingOptIn={marketingOptIn}
+                display={displays?.stripe}
+                onWaiting={setOrderCompleted}
                 disabled={!paymentReady || submitting}
                 label="Subscribe with Stripe"
                 {...choice("stripe")}
               />
             )}
             {pluginProviders.filter(({ id }) => shows(id)).map((provider) => {
-              const Checkout = provider.cardForm
-                ? PluginCardCheckout
-                : PluginCheckoutButton;
+              const display = displays?.[provider.id];
+              // Card forms sit on the page unless the seller chose otherwise.
+              const Checkout =
+                provider.cardForm && (display ?? "inline") === "inline"
+                  ? PluginCardCheckout
+                  : PluginCheckoutButton;
               return (
                 <Checkout
                   subscription
@@ -783,6 +834,8 @@ export function CheckoutClient({
                   }
                   affiliateCode={affiliateRef}
                   marketingOptIn={marketingOptIn}
+                  display={display}
+                  onWaiting={setOrderCompleted}
                   disabled={!paymentReady || submitting}
                 />
               );
@@ -813,6 +866,7 @@ export function CheckoutClient({
                     ? discountCode.trim() || undefined
                     : undefined
                 }
+                affiliateCode={affiliateRef}
                 marketingOptIn={marketingOptIn}
                 clientId={paypalClientId}
                 mode={mode}
@@ -834,15 +888,21 @@ export function CheckoutClient({
                     ? discountCode.trim() || undefined
                     : undefined
                 }
+                affiliateCode={affiliateRef}
                 marketingOptIn={marketingOptIn}
+                display={displays?.stripe}
+                onWaiting={setOrderCompleted}
                 disabled={!paymentReady}
                 {...choice("stripe")}
               />
             )}
             {pluginProviders.filter(({ id }) => shows(id)).map((provider) => {
-              const Checkout = provider.cardForm
-                ? PluginCardCheckout
-                : PluginCheckoutButton;
+              const display = displays?.[provider.id];
+              // Card forms sit on the page unless the seller chose otherwise.
+              const Checkout =
+                provider.cardForm && (display ?? "inline") === "inline"
+                  ? PluginCardCheckout
+                  : PluginCheckoutButton;
               return (
                 <Checkout
                   key={provider.id}
@@ -860,6 +920,8 @@ export function CheckoutClient({
                   }
                   affiliateCode={affiliateRef}
                   marketingOptIn={marketingOptIn}
+                  display={display}
+                  onWaiting={setOrderCompleted}
                   disabled={!paymentReady}
                 />
               );
@@ -885,7 +947,8 @@ export function CheckoutClient({
         )} */}
       </section>
 
-      {emailPromptOpen && (
+      {emailPromptOpen &&
+        inBody(
         <div className="fixed inset-0 z-[110] grid place-items-center bg-[#222129]/45 p-4 backdrop-blur-[1px]">
           <div className="w-full max-w-sm rounded-2xl border border-[#e8e8ee] bg-white p-6 shadow-[0_24px_60px_rgba(25,24,31,0.25)]">
             <h2 className="text-lg font-semibold text-[#2a2a33]">
@@ -916,8 +979,13 @@ export function CheckoutClient({
               </Button>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+        )}
+
+      <ReportIssueButton
+        productId={productId}
+        email={emailOk ? email.trim() : undefined}
+      />
 
       {abandonmentEnabled && (
         <AbandonmentSurvey

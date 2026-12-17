@@ -24,7 +24,7 @@ import {
   dashboardCardClass,
 } from "@/components/dashboard/dashboard.styles";
 import { badgeBaseClass, badgeVariantClasses } from "@/components/ui.styles";
-import { formatMoney } from "@/lib/format";
+import { formatGatewayName, formatMoney } from "@/lib/format";
 import {
   formatProductFileSize,
   getProductFileDownloadUrl,
@@ -156,7 +156,11 @@ function OrderDetailDrawer({
               )}
               {order.transactionFeeAmount > 0 && (
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#8b8ba3]">Transaction fee</dt>
+                  <dt className="text-[#8b8ba3]">
+                    {order.gateway === "free"
+                      ? "Transaction fee"
+                      : `${formatGatewayName(order.gateway)} transaction fee`}
+                  </dt>
                   <dd className="tabular-nums font-medium">
                     {formatMoney(order.transactionFeeAmount, order.currency)}
                   </dd>

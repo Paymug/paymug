@@ -11,6 +11,7 @@ import {
 import { InvoiceDocument } from "../InvoiceDocument";
 import { ManualInvoiceSheet } from "../ManualInvoiceSheet";
 import { PrintButton } from "../PrintButton";
+import { OrderInvoicePayment } from "../OrderInvoicePayment";
 import { CopyPayLinkButton } from "../CopyPayLinkButton";
 import { getRequestMode } from "@/lib/request-mode";
 import { modePath } from "@/lib/store-mode.utils";
@@ -50,9 +51,11 @@ export default async function InvoicePage({
     }
     notFound();
   }
-  const { invoice, role, payable, paymentMethods } = access;
+  const { invoice, role, payable, paymentMethods, orderMethods } = access;
   const money = (cents: number) => formatMoney(cents, invoice.currency);
-  const backHref = role === "merchant"
+  const backHref = role === "guest"
+    ? undefined
+    : role === "merchant"
     ? invoice.manual ? "/dashboard/invoices" : "/dashboard/orders"
     : modePath(invoice.environment, "/customer#invoices");
 
@@ -60,11 +63,15 @@ export default async function InvoicePage({
     <main className="min-h-dvh bg-[#f7f7f8] px-4 py-8 text-[#27272f] print:bg-white print:p-0">
       <div className="mx-auto max-w-3xl">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
-          <a href={backHref} className="text-sm font-medium text-[#696978] hover:underline">
-            ← Back to {role !== "merchant" ? "portal" : invoice.manual ? "invoices" : "orders"}
-          </a>
+          {backHref ? (
+            <a href={backHref} className="text-sm font-medium text-[#696978] hover:underline">
+              ← Back to {role !== "merchant" ? "portal" : invoice.manual ? "invoices" : "orders"}
+            </a>
+          ) : (
+            <span />
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            {payable && !invoice.manual && (
+            {payable && !invoice.manual && !orderMethods?.length && (
               <a
                 href={modePath(invoice.environment, `/api/invoices/${encodeURIComponent(invoice.id)}/pay`)}
                 className="rounded-lg bg-[#ffd84d] px-4 py-2 text-sm font-semibold text-[#2a2a33] transition hover:bg-[#ffcf1f]"
@@ -92,7 +99,27 @@ export default async function InvoicePage({
             checkoutUrl={modePath(invoice.environment, `/api/invoices/${encodeURIComponent(invoice.id)}/checkout`)}
           />
         ) : (
-          <InvoiceDocument invoice={invoice} summary={getInvoiceSummary(invoice)} />
+          <InvoiceDocument
+            invoice={invoice}
+            summary={getInvoiceSummary(invoice)}
+            payment={
+              orderMethods?.length ? (
+                <OrderInvoicePayment
+                  methods={orderMethods}
+                  payHref={modePath(invoice.environment, `/api/invoices/${encodeURIComponent(invoice.id)}/pay`)}
+                  amount={money(invoice.total)}
+                  payable={payable}
+                />
+              ) : !invoice.manual && invoice.status !== "paid" ? (
+                <section className="mt-8 border-t border-[#e8e8ee] pt-5 text-sm print:hidden">
+                  <h2 className="font-semibold">
+                    Payment: {invoice.gatewayName || invoice.gateway}
+                  </h2>
+                  <p className="mt-1 text-[#696978]">Amount due: {money(invoice.total)}</p>
+                </section>
+              ) : undefined
+            }
+          />
         )}
       </div>
     </main>

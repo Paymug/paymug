@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AppIcon } from "./dashboard/Icon";
 import { StoreSubscribeForm } from "./StoreSubscribeForm";
 import { StorefrontFooter } from "./StorefrontFooter";
+import { TransactionFeeNotice } from "./TransactionFeeNotice";
 import { StorefrontNavigation } from "./StorefrontNavigation";
 import { StorefrontNotifications } from "./StorefrontNotifications";
 import { StorefrontProductGrid } from "./StorefrontProductGrid";
@@ -117,6 +118,7 @@ export async function StoreCategoryPage({
       </main>
       <StoreSubscribeForm storeSlug={store.slug} mode={environment} />
       <StorefrontFooter pages={footerPages} basePath={basePath} />
+      <TransactionFeeNotice store={store} products={products} />
     </div>
   );
 }

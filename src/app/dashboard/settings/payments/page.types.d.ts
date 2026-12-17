@@ -1,6 +1,7 @@
 import type { PayPalMode } from "@/lib/types";
 import type { ReactNode } from "react";
 import type { PluginSettingField, TypicalFee } from "@paymug/plugin-sdk";
+import type { CheckoutDisplay } from "@/lib/checkout-display.types";
 import type { ProviderFee } from "@/lib/product-pricing.types";
 import type {
   CountryRule,
@@ -55,6 +56,9 @@ export interface StripeConnectionResponse {
   mode: PayPalMode;
   connectedAt?: string;
   webhookConfigured?: boolean;
+  /** For the on-page card form. Optional. */
+  publishableKeyConfigured?: boolean;
+  publishableKeyEnvVar?: string;
   webhookUrl?: string;
   requiredEnvVars?: string[];
   configuredEnvVars?: string[];
@@ -143,5 +147,14 @@ export interface ProviderFeeResponse {
   fee?: ProviderFee;
   typical?: TypicalFee;
   currency: string;
+  /** Unset when nothing is saved. */
+  display?: CheckoutDisplay;
+  /** Empty when the provider has no choice to make. */
+  displayOptions: CheckoutDisplay[];
   error?: string;
+}
+
+export interface CheckoutDisplayFormProps {
+  id: string;
+  name: string;
 }

@@ -76,7 +76,10 @@ export function shouldTrackAnalyticsPage(
   return true;
 }
 
-export function sendVisitorAnalyticsEvent(storeId: string): void {
+export function sendVisitorAnalyticsEvent(
+  storeId: string,
+  embedFrom?: string,
+): void {
   const path = window.location.pathname;
   if (!shouldTrackAnalyticsPage(storeId, path)) return;
   const body = JSON.stringify({
@@ -85,6 +88,7 @@ export function sendVisitorAnalyticsEvent(storeId: string): void {
     path: stripSandboxPrefix(path),
     referrer: document.referrer,
     pageOrigin: window.location.origin,
+    embedFrom,
   });
   if (
     navigator.sendBeacon?.(

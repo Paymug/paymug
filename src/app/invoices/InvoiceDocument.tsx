@@ -111,10 +111,30 @@ export function InvoiceDocument({
         </tbody>
       </table>
 
-      {invoice.paymentReference && (
-        <p className="mt-4 text-xs text-[#85859d]">
-          Payment reference: {invoice.paymentReference} ({invoice.gateway})
-        </p>
+      {invoice.status === "paid" && (
+        <section className="mt-8 border-t border-[#e8e8ee] pt-5 text-sm">
+          <h2 className="font-semibold">
+            Payment: {invoice.gatewayName || invoice.gateway}
+          </h2>
+          <dl className="mt-2 space-y-1">
+            <div className="flex gap-2">
+              <dt className="text-[#696978]">Amount:</dt>
+              <dd>{money(invoice.total)}</dd>
+            </div>
+            {invoice.paidAt && (
+              <div className="flex gap-2">
+                <dt className="text-[#696978]">Paid:</dt>
+                <dd>{formatDate(invoice.paidAt)}</dd>
+              </div>
+            )}
+            {invoice.paymentReference && (
+              <div className="flex gap-2">
+                <dt className="text-[#696978]">Reference:</dt>
+                <dd className="min-w-0 break-all">{invoice.paymentReference}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
       )}
       {payment}
 

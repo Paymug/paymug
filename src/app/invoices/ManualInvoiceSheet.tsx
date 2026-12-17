@@ -39,6 +39,8 @@ export function ManualInvoiceSheet({
           summary={subtotal(shown)}
           payment={
             <InvoicePayment
+              // Each method starts over: an open card form is the last one's.
+              key={selected.id}
               checkoutUrl={checkoutUrl}
               methods={methods}
               selected={selected}

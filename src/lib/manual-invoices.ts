@@ -109,6 +109,9 @@ function toManualInvoice(record: FeatureRecord): ManualInvoice {
     paymentMethod: String(record.data.paymentMethod || ""),
     createdAt: record.createdAt,
     paidAt: record.data.paidAt ? String(record.data.paidAt) : undefined,
+    paidWith: record.data.paidWith
+      ? (record.data.paidWith as unknown as ManualInvoice["paidWith"])
+      : undefined,
   };
 }
 
@@ -170,6 +173,7 @@ export async function updateManualInvoice(
       | "customerName"
       | "paymentMethod"
       | "status"
+      | "paidWith"
     >
   >,
 ) {
@@ -186,6 +190,7 @@ export async function updateManualInvoice(
       paymentMethod: next.paymentMethod,
       lines: next.lines.map((line) => ({ ...line })),
       paidAt,
+      ...(next.paidWith ? { paidWith: next.paidWith } : {}),
     },
   });
 }

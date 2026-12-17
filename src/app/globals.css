@@ -1022,3 +1022,14 @@ code, kbd, samp, pre {
 [class*="group-hover:text-accent-dark"]:hover {
   color: #9e6e07
 }
+/* The embed shows the seller's page around its card. */
+html.paymug-embed,
+html.paymug-embed body {
+  min-height: 0;
+  background: transparent;
+}
+
+/* A pop-up over the whole seller page: only the pop-up shows. */
+html.paymug-overlay .paymug-embed-content {
+  visibility: hidden;
+}

@@ -4,6 +4,8 @@ export interface ProductFormProps {
   product?: Product;
   storeCurrency: string;
   categories: ProductCategory[];
+  /** Where the store is served from, for the embed code. */
+  embedOrigin?: string;
 }
 
 export interface GitHubRepositoryOption {

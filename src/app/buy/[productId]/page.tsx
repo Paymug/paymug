@@ -1,61 +1,17 @@
 import Link from "next/link";
-import { effectiveProduct, variantCustomKey } from "@/lib/product-variants";
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
 import { ProductDescription } from "@/components/ProductDescription";
 import { PayWhatYouWantBadge } from "@/components/PayWhatYouWantBadge";
 import { StoreTestModeRibbon } from "@/components/StoreTestModeRibbon";
 import { VisitorAnalyticsTracker } from "@/components/VisitorAnalyticsTracker";
 import { cardClass } from "@/components/ui.styles";
-import { getSessionUser } from "@/lib/auth";
-import { findProductByPublicIdentifier, findUserById } from "@/lib/db";
-import {
-  getPayPalCredentials,
-  getStripeCredentials,
-} from "@/lib/payment-credentials";
-import {
-  formatProductBillingSummary,
-  formatProductPriceSuffix,
-  isSubscriptionProduct,
-} from "@/lib/product-billing";
-import {
-  formatLicenseUpdatePeriodLabel,
-  isPerpetualLicenseProduct,
-} from "@/lib/license-entitlements";
-import { getProviderFees } from "@/lib/payment-fees";
-import { calculateCheckoutPricing } from "@/lib/product-pricing";
-import { getStoreById } from "@/lib/stores";
-import { listCheckoutPlugins } from "@/lib/payment-plugins/checkout";
-import { listCheckoutMethods } from "@/lib/payment-methods";
 import { CheckoutClient } from "./CheckoutClient";
-import {
-  buildProductSlugRedirectPath,
-  formatProductPageMoney,
-} from "./product-page.utils";
+import { formatProductPageMoney } from "./product-page.utils";
 import { generateProductMetadata } from "./page-metadata.utils";
+import { loadCheckoutPage } from "./checkout-page.utils";
 import type { BuyPageProps } from "./page.types";
 import Powered from "@/components/PoweredBy";
-import { getCustomerSession } from "@/lib/customer-auth";
-import { scheduleCheckoutReminder } from "@/lib/checkout-reminders";
-import { getRequestOrigin } from "@/lib/request-origin.utils";
-import {
-  parseCustomCheckoutAmount,
-  resolveProductCheckoutPrice,
-} from "@/lib/custom-product-amount";
-import {
-  parseCheckoutCustomData,
-  parseInitialCheckoutEmail,
-} from "@/lib/checkout-custom-data";
-import { getProductPublicPath } from "@/lib/product-paths";
-import { getRequestMode } from "@/lib/request-mode";
 import { modePath } from "@/lib/store-mode.utils";
-import { canSellExtraSeats } from "@/lib/extra-seats";
 import { ProductConfigurationPicker } from "@/components/ProductConfigurationPicker";
-import {
-  resolveCheckoutConfiguration,
-  SeatAddOnError,
-} from "@/lib/seat-addons";
-import { extraSeatsCustomKey } from "@/lib/extra-seats";
 import PaymentSheet from "./PaymentSheet";
 
 export const generateMetadata = generateProductMetadata;
@@ -63,130 +19,23 @@ export const generateMetadata = generateProductMetadata;
 export default async function BuyPage({ params, searchParams }: BuyPageProps) {
   const { productId } = await params;
   const resolvedSearchParams = await searchParams;
-  const { amount, cancelled, discount, preview, ref } = resolvedSearchParams;
-  const custom = parseCheckoutCustomData(resolvedSearchParams);
-  const initialEmail = parseInitialCheckoutEmail(resolvedSearchParams.email);
-  const requestedVariant = resolvedSearchParams.variant;
-  if (typeof requestedVariant === "string" && !custom[variantCustomKey]) {
-    custom[variantCustomKey] = requestedVariant;
-  }
-
-  const baseProduct = await findProductByPublicIdentifier(
-    productId,
-    await getRequestMode(),
-  );
-  if (!baseProduct) notFound();
-  const product = effectiveProduct(baseProduct, custom);
-  const wrongModeAddress = product.environment !== (await getRequestMode());
-  if (
-    wrongModeAddress ||
-    (product.slug && productId === product.id && product.slug !== product.id)
-  ) {
-    redirect(buildProductSlugRedirectPath(product, resolvedSearchParams));
-  }
-  const isPreview = product.status !== "published";
-  if (isPreview) {
-    if (preview === undefined) notFound();
-    const user = await getSessionUser();
-    if (user?.id !== product.userId) notFound();
-  }
-
-  const [seller, store] = await Promise.all([
-    findUserById(product.userId),
-    getStoreById(product.storeId, product.userId, product.environment),
-  ]);
-  if (!seller || !store) notFound();
-
-  let customAmount: number | undefined;
-  let checkoutPrice = product.price;
-  try {
-    customAmount = parseCustomCheckoutAmount(amount);
-    checkoutPrice = resolveProductCheckoutPrice(product, customAmount);
-  } catch {
-    notFound();
-  }
-  let resolved: Awaited<ReturnType<typeof resolveCheckoutConfiguration>>;
-  try {
-    resolved = await resolveCheckoutConfiguration(product, custom, checkoutPrice);
-  } catch (error) {
-    if (error instanceof SeatAddOnError) notFound();
-    throw error;
-  }
-  const { configuration, seatAddOn } = resolved;
-  if (seatAddOn && configuration.extraSeats < 1) {
-    const params = new URLSearchParams(
-      Object.entries(resolvedSearchParams).flatMap(([key, value]) =>
-        typeof value === "string" ? [[key, value]] : [],
-      ),
-    );
-    params.set(`[custom][${extraSeatsCustomKey}]`, "1");
-    redirect(`${getProductPublicPath(product)}?${params.toString()}`);
-  }
-  checkoutPrice = configuration.price;
-
-  const customer = await getCustomerSession();
-  if (customer && product.status === "published") {
-    await scheduleCheckoutReminder({
-      userId: product.userId,
-      storeId: product.storeId,
-      productId: product.id,
-      productSlug: product.slug,
-      environment: product.environment,
-      customerEmail: customer.email,
-      customerName: customer.name,
-      productName: product.name,
-      customAmount: amount,
-      custom: configuration.custom,
-      requestUrl: getRequestOrigin(await headers()) || "http://localhost",
-    }).catch((error) => {
-      console.error("Could not schedule checkout reminder", error);
-    });
-  }
-
-  const methods = await listCheckoutMethods(product, store, await headers());
-  const paypal = methods.includes("paypal")
-    ? await getPayPalCredentials(
-        product.userId,
-        product.environment,
-        product.storeId,
-      )
-    : undefined;
-  const stripe = methods.includes("stripe")
-    ? await getStripeCredentials(
-        product.userId,
-        product.environment,
-        product.storeId,
-      )
-    : undefined;
-  const providerFees = await getProviderFees(
-    product.storeId,
-    methods,
-    product.environment,
-  );
-  const totalWith = (method: string) =>
-    calculateCheckoutPricing(product, 0, checkoutPrice, providerFees[method])
-      .total;
-  const pluginProviders = await listCheckoutPlugins(methods, product, totalWith);
-  const offered = [
-    ...(paypal ? ["paypal"] : []),
-    ...(stripe ? ["stripe"] : []),
-    ...pluginProviders.map((provider) => provider.id),
-  ];
-  // The button names the total of the method picked at the start.
-  const first = methods.find((method) => offered.includes(method));
-  const startPrice = first
-    ? totalWith(first)
-    : calculateCheckoutPricing(product, 0, checkoutPrice).total;
-  const isSandbox = product.environment === "sandbox";
-  const perpetualLicense = isPerpetualLicenseProduct(product);
-  const priceSuffix = perpetualLicense ? "" : formatProductPriceSuffix(product);
-  const billingSummary = formatProductBillingSummary(product);
-  const perpetualUpdateSummary = perpetualLicense
-    ? `Includes ${formatLicenseUpdatePeriodLabel(
-        product.licenseUpdatePeriodUnit || "year",
-        product.licenseUpdatePeriodCount,
-      )} of product updates`
-    : undefined;
+  const { cancelled } = resolvedSearchParams;
+  const {
+    product,
+    store,
+    isPreview,
+    checkoutPrice,
+    configuration,
+    seatAddOn,
+    startPrice,
+    isSandbox,
+    priceSuffix,
+    billingSummary,
+    perpetualUpdateSummary,
+    checkoutProps,
+  } = await loadCheckoutPage(productId, resolvedSearchParams, {
+    allowPreview: true,
+  });
 
   return (
     <div className="h-dvh overflow-y-auto bg-white lg:h-auto lg:min-h-screen lg:overflow-visible">
@@ -340,45 +189,7 @@ export default async function BuyPage({ params, searchParams }: BuyPageProps) {
                   </p>
                 )}
 
-                <CheckoutClient
-                  storeId={store.id}
-                  productId={product.id}
-                  productName={product.name}
-                  productPrice={checkoutPrice}
-                  defaultProductPrice={product.price}
-                  customAmountEnabled={product.customAmountEnabled}
-                  allowNote={product.allowNote}
-                  notePlaceholder={product.notePlaceholder}
-                  abandonmentEnabled={store.abandonmentPopupEnabled}
-                  abandonmentQuestion={store.abandonmentQuestion}
-                  abandonmentOptions={store.abandonmentOptions}
-                  customAmount={customAmount}
-                  custom={configuration.custom}
-                  extraSeatsEnabled={canSellExtraSeats(product)}
-                  extraSeats={configuration.extraSeats}
-                  extraSeatLabel={product.extraSeatLabel}
-                  extraSeatsPrice={configuration.extraSeatsPrice}
-                  seatAddOn={Boolean(seatAddOn)}
-                  lockedEmail={seatAddOn?.customerEmail}
-                  initialEmail={initialEmail}
-                  affiliateRef={ref?.trim() || undefined}
-                  initialDiscountCode={discount?.trim() || undefined}
-                  storeFee={{
-                    transactionFeeType: product.transactionFeeType,
-                    transactionFeeValue: product.transactionFeeValue,
-                  }}
-                  providerFees={providerFees}
-                  methodOrder={methods}
-                  paypalClientId={paypal?.clientId}
-                  stripeEnabled={Boolean(stripe)}
-                  pluginProviders={pluginProviders}
-                  mode={paypal?.mode || stripe?.mode || product.environment}
-                  currency={product.currency}
-                  isSubscription={isSubscriptionProduct(product)}
-                  trialDays={product.trialDays}
-                  billingSummary={billingSummary}
-                  priceSuffix={priceSuffix}
-                />
+                <CheckoutClient {...checkoutProps} />
               </div>
             </div>
           </PaymentSheet>

@@ -15,3 +15,9 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
 }
+
+/** "paypal" → "PayPal", "some-plugin" → "Some-plugin". */
+export function formatGatewayName(gateway: string): string {
+  if (gateway === "paypal") return "PayPal";
+  return gateway.charAt(0).toUpperCase() + gateway.slice(1);
+}

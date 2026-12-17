@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { openCheckout } from "@/components/plugin-checkout-button.utils";
+import { openPaymentTab } from "@/components/payment-tab.utils";
+import { PaymentWaiting } from "@/components/PaymentWaiting";
+import { opensProviderPage } from "@/lib/checkout-display.utils";
 import { Alert, Button } from "@/components/ui";
 import { CardForm } from "@/components/CardForm";
 import type { CardFormCheckout } from "@/components/card-form.types";
@@ -30,11 +33,13 @@ export function InvoicePayment({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [card, setCard] = useState<{ form: CardFormCheckout; pageUrl: string }>();
+  const [waitingFor, setWaitingFor] = useState<string>();
   const amount = formatMoney(selected.charge.amount, selected.charge.currency);
 
   async function pay() {
     setLoading(true);
     setError(undefined);
+    const tab = openPaymentTab(selected.display);
     try {
       const response = await fetch(checkoutUrl, {
         method: "POST",
@@ -47,12 +52,20 @@ export function InvoicePayment({
       if (!response.ok || !data.checkoutUrl) {
         throw new Error(data.error || "Could not start payment");
       }
-      if (data.embed) {
+      if (data.embed && !opensProviderPage(selected.display)) {
         setCard({ form: data.embed, pageUrl: data.checkoutUrl });
       } else {
-        openCheckout({ checkoutUrl: data.checkoutUrl, fields: data.fields });
+        openCheckout(
+          { checkoutUrl: data.checkoutUrl, fields: data.fields },
+          tab,
+        );
+        if (tab) {
+          setWaitingFor(data.orderId);
+          setLoading(false);
+        }
       }
     } catch (payError) {
+      tab?.close();
       setError(
         payError instanceof Error ? payError.message : "Could not start payment",
       );
@@ -89,7 +102,13 @@ export function InvoicePayment({
           )}
         </div>
         <div className="ml-auto">
-          {payable ? (
+          {/* A card form on the page replaces the button. */}
+          {card && selected.display === "inline" ? null : waitingFor ? (
+            <PaymentWaiting
+              orderId={waitingFor}
+              onCancel={() => setWaitingFor(undefined)}
+            />
+          ) : payable ? (
             <Button type="button" disabled={loading} onClick={() => void pay()}>
               {loading ? "Opening…" : `Pay with ${selected.name}`}
             </Button>
@@ -108,6 +127,7 @@ export function InvoicePayment({
       {card && (
         <CardForm
           {...card}
+          inline={selected.display === "inline"}
           onClose={() => {
             setCard(undefined);
             setLoading(false);

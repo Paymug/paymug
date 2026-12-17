@@ -9,5 +9,7 @@ export interface PayPalCredentialConfig {
 export interface StripeCredentialConfig {
   secretKey: string;
   webhookSecret?: string;
+  /** Public. Needed only for the on-page card form. */
+  publishableKey?: string;
   mode: PayPalMode;
 }

@@ -20,6 +20,8 @@ export async function GET(request: Request) {
     connected: status.secretKeyConfigured,
     mode,
     webhookConfigured: status.webhookSecretConfigured,
+    publishableKeyConfigured: status.publishableKeyConfigured,
+    publishableKeyEnvVar: status.publishableKeyEnvVar,
     webhookUrl: new URL(
       modePath(mode, `/api/webhooks/stripe/${user.id}/${mode}`),
       request.url

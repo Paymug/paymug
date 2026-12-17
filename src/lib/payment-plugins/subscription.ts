@@ -7,7 +7,8 @@ import { findOrderById, updateOrder } from "@/lib/db";
 import { findFeatureRecord, updateFeatureRecord } from "@/lib/feature-records";
 import type { FeatureRecord } from "@/lib/feature-records.types";
 import {
-  notifyPaymentReceived,
+  notifySubscriptionCreated,
+  notifySubscriptionRenewed,
   notifySubscriptionUpdated,
 } from "@/lib/notification-events";
 import { sendStoreOrderPaymentEmail } from "@/lib/store-notification-emails";
@@ -114,6 +115,7 @@ async function orderIdForCharge(
 export async function syncPluginSubscription(
   recordId: string,
   requestUrl: string,
+  { recordCharges = true }: { recordCharges?: boolean } = {},
 ) {
   let record = await findFeatureRecord(recordId);
   if (!record || record.feature !== "subscriptions") {
@@ -139,7 +141,7 @@ export async function syncPluginSubscription(
         (value): value is string => typeof value === "string",
       )
     : [];
-  const charges = state.payments
+  const charges = (recordCharges ? state.payments : [])
     .filter((payment) => payment.amount > 0 && !known.includes(payment.id))
     .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
 
@@ -169,7 +171,10 @@ export async function syncPluginSubscription(
       subscription: record,
       activatedAt: now,
     });
-    if (order) await save({ benefitsProvisionedAt: now });
+    if (order) {
+      await save({ benefitsProvisionedAt: now });
+      await notifySubscriptionCreated(record.userId, record);
+    }
   }
 
   for (const charge of charges) {
@@ -208,7 +213,17 @@ export async function syncPluginSubscription(
       lastPaymentAmount: charge.amount / 100,
       lastPaymentCurrency: currency,
     });
-    await notifyPaymentReceived(order);
+    // After a trial, "New subscription" was already told: this is a payment.
+    if (received === 0 && !record.data.trialStartedAt) {
+      await notifySubscriptionCreated(
+        record.userId,
+        record,
+        `subscription-created:${record.id}`,
+        { amount: order.amount, currency: order.currency },
+      );
+    } else {
+      await notifySubscriptionRenewed(record.userId, record, order);
+    }
     await sendStoreOrderPaymentEmail({ order });
     const license = await getOrderLicense(order.userId, order.id);
     await sendPurchaseConfirmationEmail({
@@ -223,11 +238,17 @@ export async function syncPluginSubscription(
   const status = nextStatus(record, state, trialing);
   if (status !== previousStatus) {
     await save({}, status);
-    await notifySubscriptionUpdated(
-      record.userId,
-      record,
-      `subscription-status:${record.id}:${status}:${record.updatedAt}`,
-    );
+    // Starting is already told by "New subscription".
+    const started =
+      previousStatus === "pending" &&
+      (status === "active" || status === "trialing");
+    if (!started) {
+      await notifySubscriptionUpdated(
+        record.userId,
+        record,
+        `subscription-status:${record.id}:${status}:${record.updatedAt}`,
+      );
+    }
     await sendSubscriptionStatusEmail({
       subscription: record,
       status,

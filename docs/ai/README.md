@@ -12,6 +12,7 @@ use Paymug and its APIs. They are not a guide to the source code.
 | Learn what Paymug does | [Product overview](/docs/product-overview.md) |
 | Prepare a safe test store | [Setup](/docs/setup-and-test-environment.md) |
 | Use a feature | [Feature recipes](/docs/feature-recipes.md) |
+| Put checkout on a website | [Embed workflows](/docs/embed-workflows.md) |
 | Activate Pro | [License activation](/docs/license-activation.md) |
 | Call the public API | [API reference](/docs/api-reference.md) and [API workflows](/docs/api-workflows.md) |
 | Test a purchase | [Payment and checkout testing](/docs/payment-and-checkout-testing.md) |

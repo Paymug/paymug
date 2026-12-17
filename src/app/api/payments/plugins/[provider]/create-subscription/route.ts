@@ -301,6 +301,7 @@ export async function POST(
       }
       return Response.json({
         recordId: record.id,
+        orderId,
         checkoutUrl: session.url,
         fields: session.fields,
         embed: session.embed && { ...session.embed, successUrl },

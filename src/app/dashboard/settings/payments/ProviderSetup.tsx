@@ -11,6 +11,7 @@ import { PluginSettingsForm } from "./PluginSettingsForm";
 import { PayPalConnectionCard } from "./PayPalConnectionCard";
 import { StripeConnectionCard } from "./StripeConnectionCard";
 import { PaymentSetupSection } from "./PaymentSetupSection";
+import { CheckoutDisplayForm } from "./CheckoutDisplayForm";
 import { TransactionFeeForm } from "./TransactionFeeForm";
 import { fetchPaymentProvider } from "./payment-provider.utils";
 
@@ -166,6 +167,7 @@ export function ProviderSetup({ id, name }: ProviderSetupProps) {
         </p>
         <TransactionFeeForm id={id} name={name} />
       </section>
+      <CheckoutDisplayForm id={id} name={name} />
     </>
   );
 }

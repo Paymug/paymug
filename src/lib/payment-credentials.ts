@@ -17,7 +17,8 @@ export function getPayPalRequiredEnvKeys(mode: PayPalMode): string[] {
 }
 
 export function getStripeRequiredEnvKeys(mode: PayPalMode): string[] {
-  return Object.values(STRIPE_ENV_KEYS[mode]);
+  const { secretKey, webhookSecret } = STRIPE_ENV_KEYS[mode];
+  return [secretKey, webhookSecret];
 }
 
 export async function readEnvValue(key: string): Promise<string | undefined> {
@@ -77,14 +78,16 @@ export async function getStripeCredentials(
 ): Promise<StripeCredentialConfig | undefined> {
   const selectedMode = await resolvePayPalMode(userId, mode);
   const keys = STRIPE_ENV_KEYS[selectedMode];
-  const [secretKey, webhookSecret] = await Promise.all([
+  const [secretKey, webhookSecret, publishableKey] = await Promise.all([
     readEnvValue(keys.secretKey),
     readEnvValue(keys.webhookSecret),
+    readEnvValue(keys.publishableKey),
   ]);
   if (!secretKey) return undefined;
   return {
     secretKey,
     webhookSecret,
+    publishableKey,
     mode: selectedMode,
   };
 }
@@ -117,13 +120,16 @@ export async function getPayPalEnvStatus(mode: PayPalMode): Promise<{
 export async function getStripeEnvStatus(mode: PayPalMode): Promise<{
   secretKeyConfigured: boolean;
   webhookSecretConfigured: boolean;
+  publishableKeyConfigured: boolean;
+  publishableKeyEnvVar: string;
   configuredEnvVars: string[];
   missingEnvVars: string[];
 }> {
   const keys = STRIPE_ENV_KEYS[mode];
-  const [secretKey, webhookSecret] = await Promise.all([
+  const [secretKey, webhookSecret, publishableKey] = await Promise.all([
     readEnvValue(keys.secretKey),
     readEnvValue(keys.webhookSecret),
+    readEnvValue(keys.publishableKey),
   ]);
   const configured = [
     [keys.secretKey, Boolean(secretKey)],
@@ -132,6 +138,8 @@ export async function getStripeEnvStatus(mode: PayPalMode): Promise<{
   return {
     secretKeyConfigured: Boolean(secretKey),
     webhookSecretConfigured: Boolean(webhookSecret),
+    publishableKeyConfigured: Boolean(publishableKey),
+    publishableKeyEnvVar: keys.publishableKey,
     configuredEnvVars: configured
       .filter(([, ok]) => ok)
       .map(([name]) => name),

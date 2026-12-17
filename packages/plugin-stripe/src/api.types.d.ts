@@ -7,6 +7,8 @@ export interface StripeAccount {
 export interface StripeCheckoutSession {
   id: string;
   url: string | null;
+  /** Only on sessions made with `embedded`. */
+  client_secret?: string | null;
   payment_status: "paid" | "unpaid" | "no_payment_required";
   payment_intent: string | null;
   amount_total: number | null;
@@ -33,6 +35,8 @@ export interface CreateStripeCheckoutSessionInput {
   customerEmail: string;
   successUrl: string;
   cancelUrl: string;
+  /** Stripe's card form on our own page, not a page at Stripe. */
+  embedded?: boolean;
   /** When set, creates a Stripe subscription Checkout session. */
   subscription?: {
     interval: "week" | "month" | "year";

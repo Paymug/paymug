@@ -1,4 +1,5 @@
 import { ProductForm } from "@/components/ProductForm";
+import { getEmbedOrigin } from "@/lib/product-embed";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import { getSessionUser } from "@/lib/auth";
 import { getActiveStoreForUser } from "@/lib/stores";
@@ -17,6 +18,7 @@ export default async function NewProductPage() {
       <ProductForm
         storeCurrency={store.currency}
         categories={categories}
+        embedOrigin={await getEmbedOrigin(store)}
       />
     </div>
   );

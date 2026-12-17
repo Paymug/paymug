@@ -4,11 +4,15 @@ import { isRemembered, useRemembered } from "@/lib/page-memory";
 import { Skeleton } from "@/components/Skeleton";
 import { useEffect, useState } from "react";
 import { badgeBaseClass, badgeVariantClasses } from "@/components/ui.styles";
+import { Alert, Button } from "@/components/ui";
 import type {
   StripeConnectionCardProps,
   StripeConnectionResponse,
 } from "./page.types";
-import { fetchStripeConnection } from "./stripe-connection.utils";
+import {
+  fetchStripeConnection,
+  registerStripeDomain,
+} from "./stripe-connection.utils";
 
 function EnvVarList({
   title,
@@ -46,6 +50,17 @@ export function StripeConnectionCard({
     () => !isRemembered(`stripe:${mode}`),
   );
   const [error, setError] = useState<string | null>(null);
+  const [domain, setDomain] = useState<{ busy?: boolean; text?: string; error?: string }>({});
+
+  async function registerDomain() {
+    setDomain({ busy: true });
+    try {
+      const registered = await registerStripeDomain(mode);
+      setDomain({ text: `${registered} is registered with Stripe.` });
+    } catch (domainError) {
+      setDomain({ error: (domainError as Error).message });
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -138,6 +153,41 @@ export function StripeConnectionCard({
           . The invoice and subscription events keep recurring subscriptions in
           sync.
         </p>
+      </div>
+
+      <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3 text-sm">
+        <p className="font-medium text-foreground">Card form on your page</p>
+        <p className="mt-1 text-muted">
+          Optional. Set{" "}
+          <code className="font-mono text-xs">
+            {connection?.publishableKeyEnvVar ??
+              `STRIPE_${mode.toUpperCase()}_PUBLISHABLE_KEY`}
+          </code>{" "}
+          (<code className="font-mono text-xs">pk_{mode === "live" ? "live" : "test"}_…</code>
+          ), then choose &quot;Card form&quot; under How it opens.{" "}
+          {connection?.publishableKeyConfigured ? (
+            <span className="font-medium text-[#178f55]">Key is set.</span>
+          ) : (
+            <span className="font-medium text-[#b3403a]">Key is not set.</span>
+          )}
+        </p>
+        <p className="mt-2 text-muted">
+          For Apple Pay and Google Pay, register this site with Stripe once per
+          mode. Apple Pay also needs Safari with a card in Wallet; Google Pay
+          needs Chrome with a saved card.
+        </p>
+        <div className="mt-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!connection?.connected || domain.busy}
+            onClick={registerDomain}
+          >
+            {domain.busy ? "Registering…" : "Register this site for wallets"}
+          </Button>
+        </div>
+        {domain.text && <div className="mt-2"><Alert variant="success">{domain.text}</Alert></div>}
+        {domain.error && <div className="mt-2"><Alert>{domain.error}</Alert></div>}
       </div>
 
       <div className="mt-6 rounded-xl border border-border bg-background p-4 text-sm text-muted">

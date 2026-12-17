@@ -10,7 +10,8 @@ export type DashboardFeatureKey =
   | "affiliate-referrals"
   | "affiliate-payouts"
   | "pages"
-  | "invoices";
+  | "invoices"
+  | "payment-reports";
 
 export type FeatureRecordValue =
   | string

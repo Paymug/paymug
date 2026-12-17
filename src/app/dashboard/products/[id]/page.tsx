@@ -5,6 +5,7 @@ import {
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ProductForm } from "@/components/ProductForm";
+import { getEmbedOrigin } from "@/lib/product-embed";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import { getSessionUser } from "@/lib/auth";
 import { findProductById } from "@/lib/db";
@@ -30,6 +31,7 @@ export default async function EditProductPage({ params }: Props) {
         product={product}
         storeCurrency={store.currency}
         categories={categories}
+        embedOrigin={await getEmbedOrigin(store)}
       />
     </div>
   );

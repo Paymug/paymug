@@ -194,7 +194,12 @@ export type PaymentWebhookEvent =
       reference: string;
     }
   /** Anything changed on a subscription: start, renewal, failure, cancel. */
-  | { type: "subscription"; reference: string };
+  | {
+      type: "subscription";
+      reference: string;
+      /** False: update status only, leave charges and their emails to a later event. Default true. */
+      recordCharges?: boolean;
+    };
 
 /** Money text or number to hundredths. */
 export function parsePaymentAmountCents(
@@ -294,6 +299,8 @@ export type BuiltInProviderDefinition = Pick<
   | "settings"
   | "setupSteps"
 > & {
+  /** Its checkout can also show the card form on this site. */
+  embeddedCheckout?: boolean;
   createCheckout?: never;
   transfer?: never;
   subscriptions?: never;

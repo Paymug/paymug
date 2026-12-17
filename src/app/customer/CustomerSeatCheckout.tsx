@@ -114,6 +114,7 @@ export function CustomerSeatCheckout({
             transactionFeeValue: seatAddOn.transactionFeeValue,
           }}
           providerFees={seatAddOn.providerFees}
+          displays={seatAddOn.displays}
           methodOrder={seatAddOn.methodOrder}
           paypalClientId={seatAddOn.paypalClientId}
           stripeEnabled={seatAddOn.stripeEnabled}

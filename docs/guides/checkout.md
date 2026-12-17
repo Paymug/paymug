@@ -21,6 +21,11 @@ the payment before Paymug marks the order paid and gives access to delivery.
 If payment succeeded but delivery is missing, check the order status, provider
 mode, webhook setup, customer email, and product delivery settings.
 
+## Embed checkout on your website
+
+Put the payment box on your own site with two lines of code. See
+[Embed checkout on your website](embed.md).
+
 ## Sending buyers back to your app
 
 A checkout link can carry data for your own app:

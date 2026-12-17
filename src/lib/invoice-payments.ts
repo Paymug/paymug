@@ -2,6 +2,7 @@ import "server-only";
 
 import { createPayPalOrder } from "@paymug/plugin-paypal/api";
 import { createStripeCheckoutSession } from "@paymug/plugin-stripe/api";
+import { getCheckoutDisplay } from "./checkout-display";
 import { getCurrencyRates } from "./currencies";
 import { createOrder, findOrderById, findProductById, updateOrder } from "./db";
 import { formatMoney } from "./format";
@@ -55,10 +56,16 @@ export async function listStoreInvoiceMethods({
             ? await getStripeCredentials(userId, environment, storeId)
             : await isPluginReady(id, environment, storeId, "payment");
       if (!ready) return undefined;
-      if (plugin.builtIn) return { id, name: plugin.name };
+      // PayPal's choice is for subscriptions, which invoices never are.
+      const display =
+        id === "paypal"
+          ? undefined
+          : await getCheckoutDisplay(storeId, id, environment);
+      if (plugin.builtIn) return { id, name: plugin.name, display };
       const settings = await getPluginSettings(plugin, storeId, environment);
       return {
         id,
+        display,
         name: plugin.checkoutName || plugin.name,
         currencies:
           plugin.currencies ??
@@ -227,7 +234,7 @@ export async function startInvoicePayment(
     });
     if (!session.url) throw new Error("Stripe did not return a Checkout URL");
     await updateOrder(order.id, { stripeCheckoutSessionId: session.id });
-    return { checkoutUrl: session.url };
+    return { orderId: order.id, checkoutUrl: session.url };
   }
 
   if (method === "paypal") {
@@ -250,7 +257,7 @@ export async function startInvoicePayment(
     );
     if (!approve) throw new Error("PayPal did not return a payment page");
     await updateOrder(order.id, { paypalOrderId: paypal.id });
-    return { checkoutUrl: approve.href };
+    return { orderId: order.id, checkoutUrl: approve.href };
   }
 
   const connection = await getPluginConnection(method, environment);
@@ -276,6 +283,7 @@ export async function startInvoicePayment(
     await updateOrder(order.id, { providerPaymentId: session.paymentId });
   }
   return {
+    orderId: order.id,
     checkoutUrl: session.url,
     fields: session.fields,
     embed: session.embed && { ...session.embed, successUrl: doneUrl },

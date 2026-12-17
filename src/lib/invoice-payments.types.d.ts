@@ -1,3 +1,4 @@
+import type { CheckoutDisplay } from "@/lib/checkout-display.types";
 import type { CardFormCheckout } from "@/components/card-form.types";
 export interface InvoicePaymentMethod {
   id: string;
@@ -6,6 +7,8 @@ export interface InvoicePaymentMethod {
   currencies?: string[];
   /** Where to send money, for bank transfers. */
   details?: [string, string][];
+  /** The seller's saved "How it opens" choice. */
+  display?: CheckoutDisplay;
 }
 
 export interface InvoiceCharge {
@@ -25,6 +28,7 @@ export interface InvoicePaymentInstructions {
 }
 
 export interface InvoiceCheckout {
+  orderId?: string;
   checkoutUrl: string;
   fields?: Record<string, string | number>;
   embed?: CardFormCheckout;

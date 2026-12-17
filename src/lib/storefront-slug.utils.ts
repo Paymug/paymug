@@ -5,6 +5,7 @@ const reservedStorefrontSlugs = new Set([
   "checkout",
   "customer",
   "dashboard",
+  "embed",
   "login",
   "og",
   "page-editor",

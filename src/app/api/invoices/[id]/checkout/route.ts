@@ -9,7 +9,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const invoice = await findManualInvoice((await params).id);
-  if (!invoice || !(await getInvoiceViewer(invoice))) {
+  // Anyone with the link may pay it; startInvoicePayment refuses a paid one.
+  if (!invoice || (invoice.status === "paid" && !(await getInvoiceViewer(invoice)))) {
     return jsonError("Invoice not found", 404);
   }
   const body = (await request.json().catch(() => null)) as {

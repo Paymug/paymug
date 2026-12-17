@@ -75,16 +75,37 @@ function isTrialSubscription(subscription: FeatureRecord) {
 export async function notifySubscriptionCreated(
   userId: string,
   subscription: FeatureRecord,
-  sourceKey = `subscription-created:${subscription.id}`
+  sourceKey = `subscription-created:${subscription.id}`,
+  /** The first payment (cents), shown in the same notification. */
+  paid?: { amount: number; currency: string }
 ) {
-  const trial = isTrialSubscription(subscription);
+  const trial = !paid && isTrialSubscription(subscription);
+  const received = paid
+    ? ` ${formatMoney(paid.amount, paid.currency)} received.`
+    : "";
   await createNotificationSafely(userId, {
     environment: subscription.environment,
     type: trial ? "subscription_trial_started" : "subscription_created",
-    title: trial ? "Subscription created (trial)" : "Subscription created",
-    message: `${subscription.subtitle || "A customer"} ${trial ? "started a trial of" : "subscribed to"} ${subscription.title}.`,
+    title: trial ? "New subscription (trial)" : "New subscription",
+    message: `${subscription.subtitle || "A customer"} ${trial ? "started a trial of" : "subscribed to"} ${subscription.title}.${received}`,
     href: "/dashboard/subscriptions",
     sourceKey,
+  });
+}
+
+/** A renewal payment. The first payment goes in "New subscription" instead. */
+export async function notifySubscriptionRenewed(
+  userId: string,
+  subscription: FeatureRecord,
+  order: Order
+) {
+  await createNotificationSafely(userId, {
+    environment: subscription.environment,
+    type: "subscription_renewed",
+    title: "Subscription renewed",
+    message: `${subscription.title} renewed for ${formatMoney(order.amount, order.currency)}${subscription.subtitle ? ` (${subscription.subtitle})` : ""}.`,
+    href: "/dashboard/subscriptions",
+    sourceKey: `subscription-payment:${order.id}`,
   });
 }
 
@@ -93,13 +114,19 @@ export async function notifySubscriptionUpdated(
   subscription: FeatureRecord,
   sourceKey: string
 ) {
+  const cancelled = subscription.status === "cancelled";
   await createNotificationSafely(userId, {
     environment: subscription.environment,
     type: "subscription_updated",
-    title: "Subscription updated",
-    message: `${subscription.title} for ${subscription.subtitle || "a customer"} is now ${subscription.status.replaceAll("_", " ")}.`,
+    title: cancelled ? "Subscription cancelled" : "Subscription updated",
+    message: cancelled
+      ? `${subscription.title} for ${subscription.subtitle || "a customer"} was cancelled.`
+      : `${subscription.title} for ${subscription.subtitle || "a customer"} is now ${subscription.status.replaceAll("_", " ")}.`,
     href: "/dashboard/subscriptions",
-    sourceKey,
+    // One cancel shows once, whichever provider event or screen reports it.
+    sourceKey: cancelled
+      ? `subscription-status:${subscription.id}:cancelled`
+      : sourceKey,
   });
 }
 
@@ -108,6 +135,7 @@ export async function notifyPayPalSubscriptionEvent({
   record,
   event,
   isNewPayment,
+  isFirstPayment,
 }: PayPalSubscriptionNotificationInput) {
   const amount = Number(event.resource?.amount?.total || 0);
   const currency =
@@ -115,11 +143,20 @@ export async function notifyPayPalSubscriptionEvent({
     String(record.data.lastPaymentCurrency || "USD");
 
   if (event.event_type === "PAYMENT.SALE.COMPLETED" && isNewPayment) {
+    if (isFirstPayment) {
+      await notifySubscriptionCreated(
+        userId,
+        record,
+        `subscription-created:${record.id}`,
+        { amount: Math.round(amount * 100), currency }
+      );
+      return;
+    }
     await createNotificationSafely(userId, {
       environment: record.environment,
       type: "subscription_renewed",
       title: "Subscription renewed",
-      message: `${record.title} renewed for ${formatMoney(Math.round(amount * 100), currency)}.`,
+      message: `${record.title} renewed for ${formatMoney(Math.round(amount * 100), currency)}${record.subtitle ? ` (${record.subtitle})` : ""}.`,
       href: "/dashboard/subscriptions",
       sourceKey: `paypal:${event.id}`,
     });

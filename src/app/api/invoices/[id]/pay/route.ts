@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getCustomerSession } from "@/lib/customer-auth";
 import { findOrderById } from "@/lib/db";
 import { getInvoicePayPath, isInvoicePayable } from "@/lib/invoices";
 import { getStripeCredentials } from "@/lib/payment-credentials";
@@ -18,14 +17,9 @@ export async function GET(
     modePath(await getRequestMode(), `/invoices/${encodeURIComponent(id)}`),
     request.url,
   );
-  const customer = await getCustomerSession();
   const order = await findOrderById(id);
-  if (
-    !customer ||
-    !order ||
-    customer.email.trim().toLowerCase() !== order.customerEmail.trim().toLowerCase() ||
-    !isInvoicePayable(order.status)
-  ) {
+  // Anyone with the link may pay an unpaid invoice.
+  if (!order || !isInvoicePayable(order.status)) {
     return NextResponse.redirect(invoiceUrl);
   }
 
@@ -56,5 +50,7 @@ export async function GET(
   if (!path) return NextResponse.redirect(invoiceUrl);
   const checkoutUrl = new URL(await getRuntimeAbsoluteUrl(path, request.url));
   checkoutUrl.searchParams.set("email", order.customerEmail);
+  const method = new URL(request.url).searchParams.get("method");
+  if (method) checkoutUrl.searchParams.set("method", method);
   return NextResponse.redirect(checkoutUrl);
 }

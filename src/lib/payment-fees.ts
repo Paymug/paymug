@@ -1,8 +1,10 @@
 import "server-only";
 
 import { readModeSetting, writeModeSetting } from "./mode-settings";
+import { getStorePaymentMethods } from "./payment-methods";
+import { calculateFee } from "./product-pricing";
 import type { ProviderFee } from "./product-pricing.types";
-import type { PayPalMode } from "./types";
+import type { PayPalMode, Product, Store } from "./types";
 
 const feeKey = (storeId: string, pluginId: string) =>
   `plugin-fee:${storeId}:${pluginId}`;
@@ -60,4 +62,17 @@ export async function getProviderFees(
     }),
   );
   return fees;
+}
+
+/** True when buying any of these can cost more than its price. */
+export async function storeMayAddFee(store: Store, products: Product[]) {
+  const methods = await getStorePaymentMethods(store);
+  const fees = await getProviderFees(store.id, methods, store.environment);
+  return products.some(
+    (product) =>
+      product.price > 0 &&
+      methods.some(
+        (method) => calculateFee(product.price, product, fees[method]) > 0,
+      ),
+  );
 }

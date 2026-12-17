@@ -4,7 +4,8 @@ import type {
 } from "./invoice-payments.types";
 import type { OrderGateway, OrderStatus } from "./types";
 
-export type InvoiceViewerRole = "merchant" | "customer";
+/** A guest holds the link of an unpaid invoice and is not signed in. */
+export type InvoiceViewerRole = "merchant" | "customer" | "guest";
 
 export interface InvoiceItem {
   description: string;
@@ -37,6 +38,8 @@ export interface Invoice {
   adjustmentAmount: number;
   total: number;
   gateway: OrderGateway;
+  /** Display name of the gateway. */
+  gatewayName?: string;
   environment: "sandbox" | "live";
   /** Gateway payment reference (capture id / payment intent / order id). */
   paymentReference?: string;
@@ -53,4 +56,6 @@ export interface InvoiceAccess {
   payable: boolean;
   /** Ways to pay a hand-made invoice, the seller's pick first. */
   paymentMethods?: PayableInvoiceMethod[];
+  /** Order invoices: methods the buyer can switch to, in checkout order. */
+  orderMethods?: { id: string; name: string }[];
 }

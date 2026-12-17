@@ -1,3 +1,4 @@
+import type { CheckoutDisplays } from "@/lib/checkout-display.types";
 import type { CheckoutCustomData } from "@/lib/checkout-custom-data.types";
 
 export interface PaymentSwitch {
@@ -5,7 +6,13 @@ export interface PaymentSwitch {
   current: string;
   paypalClientId?: string;
   stripe: boolean;
-  plugins: Array<{ id: string; name: string; transfer: boolean }>;
+  plugins: Array<{
+    id: string;
+    name: string;
+    transfer: boolean;
+    cardForm: boolean;
+  }>;
+  displays: CheckoutDisplays;
   subscription: boolean;
   mode: "sandbox" | "live";
   currency: string;

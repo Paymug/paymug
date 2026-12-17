@@ -8,7 +8,8 @@ import { getOrderLicense } from "@/lib/commerce-features";
 import { updateOrder } from "@/lib/db";
 import { calculateLicenseUpdatesExpireAt } from "@/lib/license-entitlements";
 import {
-  notifyPaymentReceived,
+  notifySubscriptionCreated,
+  notifySubscriptionRenewed,
   notifySubscriptionUpdated,
 } from "@/lib/notification-events";
 import { sendStoreOrderPaymentEmail } from "@/lib/store-notification-emails";
@@ -61,11 +62,7 @@ export async function startTransferTrial(
     },
   });
   if (!updated) return;
-  await notifySubscriptionUpdated(
-    updated.userId,
-    updated,
-    `subscription-status:${updated.id}:trialing:${updated.updatedAt}`,
-  );
+  await notifySubscriptionCreated(updated.userId, updated);
   await sendSubscriptionStatusEmail({
     subscription: updated,
     status: "trialing",
@@ -152,7 +149,18 @@ export async function completeTransferSubscriptionOrder(
       lastPaymentCurrency: paid.currency,
     },
   });
-  if (updated && status !== record.status) {
+  const firstPayment = received === 0 && !record.data.trialStartedAt;
+  if (updated && firstPayment) {
+    await notifySubscriptionCreated(
+      updated.userId,
+      updated,
+      `subscription-created:${updated.id}`,
+      { amount: recorded.amount, currency: recorded.currency },
+    );
+  } else if (updated) {
+    await notifySubscriptionRenewed(updated.userId, updated, recorded);
+  }
+  if (updated && status !== record.status && !firstPayment) {
     await notifySubscriptionUpdated(
       updated.userId,
       updated,
@@ -160,7 +168,6 @@ export async function completeTransferSubscriptionOrder(
     );
   }
 
-  await notifyPaymentReceived(recorded);
   await sendStoreOrderPaymentEmail({ order: recorded });
   const license = await getOrderLicense(recorded.userId, recorded.id);
   await sendPurchaseConfirmationEmail({

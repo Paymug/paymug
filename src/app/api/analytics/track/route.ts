@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getStoreById } from "@/lib/stores";
 import { recordVisitorEvent } from "@/lib/visitor-analytics";
+import { getEmbedSource } from "@/lib/embed-source.utils";
 import { jsonError } from "@/lib/utils";
 import {
   getAnalyticsDevice,
@@ -17,6 +18,8 @@ const analyticsTrackSchema = z.object({
   path: z.string().min(1).max(500),
   referrer: z.string().max(2048),
   pageOrigin: z.string().url().max(2048).optional(),
+  // The seller page a payment box sits on.
+  embedFrom: z.string().max(2048).optional(),
 });
 
 export async function POST(request: Request) {
@@ -37,7 +40,12 @@ export async function POST(request: Request) {
     environment: mode,
     visitorId: parsed.data.visitorId,
     path: parsed.data.path,
-    source: getAnalyticsSource(parsed.data.referrer, parsed.data.pageOrigin || request.url),
+    source:
+      getEmbedSource(parsed.data.embedFrom) ??
+      getAnalyticsSource(
+        parsed.data.referrer,
+        parsed.data.pageOrigin || request.url,
+      ),
     device: getAnalyticsDevice(userAgent),
     os: getAnalyticsOperatingSystem(userAgent),
     city: location.city,

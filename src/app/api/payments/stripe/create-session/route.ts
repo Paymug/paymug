@@ -48,6 +48,8 @@ const schema = z.object({
   affiliateCode: z.string().max(80).optional(),
   marketingOptIn: z.boolean().optional(),
   custom: checkoutCustomDataSchema.optional(),
+  /** Ask for Stripe's card form on our page. Ignored without a publishable key. */
+  embedded: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -252,6 +254,7 @@ export async function POST(request: Request) {
     if (recurringAmountCents <= 0) {
       return jsonError("Subscription price must be greater than zero", 400);
     }
+    const embedded = Boolean(parsed.data.embedded && connection.publishableKey);
     let session: Awaited<ReturnType<typeof createStripeCheckoutSession>>;
     try {
       session = await createStripeCheckoutSession({
@@ -263,6 +266,7 @@ export async function POST(request: Request) {
         currency: product.currency,
         customerEmail: parsed.data.customerEmail,
         automaticTax: Boolean(store.stripeTaxEnabled),
+        embedded,
         successUrl,
         cancelUrl,
         subscription:
@@ -301,12 +305,23 @@ export async function POST(request: Request) {
       });
       throw error;
     }
-    if (!session.url) throw new Error("Stripe did not return a Checkout URL");
     await updateOrder(order.id, { stripeCheckoutSessionId: session.id });
     await notifyInvoiceCreated({
       ...order,
       stripeCheckoutSessionId: session.id,
     });
+    if (embedded) {
+      if (!session.client_secret) {
+        throw new Error("Stripe did not return a card form");
+      }
+      return Response.json({
+        orderId: order.id,
+        sessionId: session.id,
+        clientSecret: session.client_secret,
+        publishableKey: connection.publishableKey,
+      });
+    }
+    if (!session.url) throw new Error("Stripe did not return a Checkout URL");
     return Response.json({ orderId: order.id, checkoutUrl: session.url });
   } catch (error) {
     if (error instanceof SeatAddOnError) return jsonError(error.message, 400);

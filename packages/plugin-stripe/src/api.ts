@@ -77,8 +77,6 @@ export async function createStripeCheckoutSession(
   }
   const body = new URLSearchParams({
     mode: isSubscription ? "subscription" : "payment",
-    success_url: input.successUrl,
-    cancel_url: input.cancelUrl,
     customer_email: input.customerEmail,
     client_reference_id: input.orderId,
     "metadata[orderId]": input.orderId,
@@ -87,6 +85,14 @@ export async function createStripeCheckoutSession(
     "line_items[0][price_data][unit_amount]": String(input.amountCents),
     "line_items[0][price_data][product_data][name]": input.productName.slice(0, 250),
   });
+  if (input.embedded) {
+    body.set("ui_mode", "embedded");
+    // The page sees "complete" itself, so no return page is needed.
+    body.set("redirect_on_completion", "never");
+  } else {
+    body.set("success_url", input.successUrl);
+    body.set("cancel_url", input.cancelUrl);
+  }
   if (input.subscription) {
     body.set(
       "line_items[0][price_data][recurring][interval]",
@@ -119,9 +125,46 @@ export async function createStripeCheckoutSession(
   }
   return stripeRequest<StripeCheckoutSession>(input.secretKey, "/checkout/sessions", {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      // Newer versions rename `embedded`, so ask for one that knows it.
+      ...(input.embedded ? { "Stripe-Version": EMBEDDED_API_VERSION } : {}),
+    },
     body,
   });
+}
+
+/** The newest version that still calls the on-page card form `embedded`. */
+export const EMBEDDED_API_VERSION = "2025-02-24.acacia";
+
+/**
+ * Lets Apple Pay and Google Pay show on this domain. Safe to repeat: Stripe
+ * answers with the domain it already has.
+ */
+export async function registerStripePaymentDomain(
+  secretKey: string,
+  domain: string,
+): Promise<{ id: string; enabled: boolean }> {
+  const created = await stripeRequest<{ id: string; enabled?: boolean }>(
+    secretKey,
+    "/payment_method_domains",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ domain_name: domain }),
+    },
+  ).catch(async (error: unknown) => {
+    // Already registered: look it up instead of failing.
+    const found = await stripeRequest<{
+      data: Array<{ id: string; enabled?: boolean }>;
+    }>(
+      secretKey,
+      `/payment_method_domains?domain_name=${encodeURIComponent(domain)}`,
+    ).catch(() => undefined);
+    if (found?.data[0]) return found.data[0];
+    throw error;
+  });
+  return { id: created.id, enabled: created.enabled !== false };
 }
 
 export async function retrieveStripeCheckoutSession(

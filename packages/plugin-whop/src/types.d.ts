@@ -42,3 +42,8 @@ export interface WhopWebhook {
     metadata?: Record<string, unknown> | null;
   };
 }
+
+export interface WhopProduct {
+  id: string;
+  title: string;
+}

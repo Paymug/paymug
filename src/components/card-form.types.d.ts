@@ -10,7 +10,7 @@ export type CardFormCheckout = Embed & {
 export interface CardFormProps<Form = CardFormCheckout> {
   form: Form;
   /** The provider's own payment page, for when the form cannot load. */
-  pageUrl: string;
+  pageUrl?: string;
   /** Part of the page, instead of a pop-up over it. */
   inline?: boolean;
   onClose?(): void;
@@ -18,7 +18,8 @@ export interface CardFormProps<Form = CardFormCheckout> {
 
 export interface CardFormModalProps {
   providerName: string;
-  pageUrl: string;
+  /** Left out when the provider has no page to fall back to. */
+  pageUrl?: string;
   error?: string;
   /** True while money is moving, so the buyer cannot close. */
   busy?: boolean;
@@ -58,8 +59,27 @@ export interface WhopInstance {
   };
 }
 
+/** Stripe's card form, made with a session's client secret. */
+export interface StripeEmbeddedCheckout {
+  mount(target: HTMLElement): void;
+  destroy(): void;
+}
+
+export interface StripeCardFormDetails {
+  clientSecret: string;
+  publishableKey: string;
+  sessionId: string;
+  orderId: string;
+}
+
 declare global {
   interface Window {
+    Stripe?: (publishableKey: string) => {
+      initEmbeddedCheckout(options: {
+        clientSecret: string;
+        onComplete?(): void;
+      }): Promise<StripeEmbeddedCheckout>;
+    };
     Vezmo?: () => VezmoEmbed;
     WhopElements?: (options?: { environment?: "sandbox" }) => WhopInstance;
   }

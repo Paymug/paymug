@@ -13,6 +13,7 @@ import type {
   WhopList,
   WhopMembership,
   WhopPayment,
+  WhopProduct,
   WhopWebhook,
 } from "./types";
 
@@ -145,6 +146,25 @@ function createWhopCheckout(
   });
 }
 
+/** A renewal price must belong to a product; one-time prices need none. */
+async function findOrCreateProduct(
+  context: PaymentProviderContext,
+  rawTitle: string,
+) {
+  const title = rawTitle.slice(0, 40);
+  // Search is sometimes down (the sandbox says so); a new product still works.
+  const found = await callWhop<WhopList<WhopProduct>>(
+    context,
+    `/products?query=${encodeURIComponent(title)}&first=50`,
+  ).catch(() => undefined);
+  const existing = found?.data.find((product) => product.title === title);
+  if (existing) return existing.id;
+  const created = await callWhop<WhopProduct>(context, "/products", {
+    body: { title, visibility: "hidden" },
+  });
+  return created.id;
+}
+
 const embedFor = (
   context: PaymentProviderContext,
   checkout: WhopCheckout,
@@ -256,6 +276,7 @@ export default definePaymentProvider({
       if (input.introductory) {
         throw new Error("Whop cannot discount only the first payments");
       }
+      const productId = await findOrCreateProduct(context, input.productName);
       const checkout = await createWhopCheckout(context, {
         id: input.recordId,
         title: input.productName,
@@ -263,6 +284,7 @@ export default definePaymentProvider({
         successUrl: input.successUrl,
         variant: {
           billing_type: "renewal",
+          product_id: productId,
           renewal_price: input.amount / 100,
           billing_period:
             PERIOD_DAYS[input.interval.unit] * input.interval.count,
@@ -352,6 +374,8 @@ export default definePaymentProvider({
       return {
         type: "subscription",
         reference: `${data.variant_id}:${recordId}`,
+        // One subscription sends several events; only a payment sends emails.
+        recordCharges: type === "payment.succeeded",
       };
     }
     const orderId = data.metadata?.[ORDER_KEY];

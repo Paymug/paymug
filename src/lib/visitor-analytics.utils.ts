@@ -170,7 +170,7 @@ function getEventProductId(
   event: VisitorEvent,
   products: AnalyticsProduct[],
 ): string | undefined {
-  const match = /^\/(?:buy|p)\/([^/]+)\/?$/.exec(event.path);
+  const match = /^\/(?:buy|p|embed)\/([^/]+)\/?$/.exec(event.path);
   if (!match) return undefined;
   let identifier = match[1];
   try {

@@ -8,6 +8,11 @@ import {
 } from "@/app/buy/[productId]/PaymentMethodLabel";
 import { startPayPalSubscriptionCheckout } from "@/app/buy/[productId]/checkout-client.utils";
 import { PayPalButtons } from "@/components/PayPalButtons";
+import { PaymentWaiting } from "@/components/PaymentWaiting";
+import { PluginCardCheckout } from "@/components/PluginCardCheckout";
+import { successPagePath } from "@/components/embed-bridge.utils";
+import { openPaymentTab } from "@/components/payment-tab.utils";
+import { openCheckout } from "@/components/plugin-checkout-button.utils";
 import { PluginCheckoutButton } from "@/components/PluginCheckoutButton";
 import { StripeCheckoutButton } from "@/components/StripeCheckoutButton";
 import { Alert, Button, Select } from "@/components/ui";
@@ -46,6 +51,8 @@ export function PaymentSwitcher({
   const [picked, setPicked] = useState(current);
   const [error, setError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  // Set while a PayPal subscription is approved in another tab.
+  const [paypalWaiting, setPaypalWaiting] = useState<string>();
 
   // Nothing else to choose from.
   if (!options || !methods.some((method) => method.value !== current)) {
@@ -64,9 +71,17 @@ export function PaymentSwitcher({
   async function subscribeWithPayPal() {
     setLoading(true);
     setError(undefined);
+    const tab = openPaymentTab(options?.displays.paypal);
     try {
-      window.location.assign(await startPayPalSubscriptionCheckout(checkout));
+      const { approvalUrl, orderId } =
+        await startPayPalSubscriptionCheckout(checkout);
+      openCheckout({ checkoutUrl: approvalUrl }, tab);
+      if (tab) {
+        setPaypalWaiting(orderId);
+        setLoading(false);
+      }
     } catch (checkoutError) {
+      tab?.close();
       setError(
         checkoutError instanceof Error
           ? checkoutError.message
@@ -108,12 +123,18 @@ export function PaymentSwitcher({
             <StripeCheckoutButton
               {...checkout}
               marketingOptIn={false}
+              display={options.displays.stripe}
               disabled={false}
               label={`${verb} with Stripe`}
             />
           )}
           {picked === "paypal" &&
-            (subscription ? (
+            (subscription && paypalWaiting ? (
+              <PaymentWaiting
+                orderId={paypalWaiting}
+                onCancel={() => setPaypalWaiting(undefined)}
+              />
+            ) : subscription ? (
               <Button
                 type="button"
                 className="w-full"
@@ -129,20 +150,27 @@ export function PaymentSwitcher({
                 mode={options.mode}
                 currency={options.currency}
                 onBeforeCapture={async () => null}
-                onSuccess={(orderId) =>
-                  router.push(`/checkout/success?orderId=${orderId}`)
-                }
+                onSuccess={(orderId) => router.push(successPagePath(orderId))}
               />
             ))}
-          {plugin && (
-            <PluginCheckoutButton
-              key={plugin.id}
-              {...checkout}
-              provider={plugin}
-              subscription={subscription}
-              label={`${verb} ${paymentMethodPhrase(plugin.name)}`}
-            />
-          )}
+          {plugin &&
+            (plugin.cardForm && options.displays[plugin.id] === "inline" ? (
+              <PluginCardCheckout
+                key={plugin.id}
+                {...checkout}
+                provider={plugin}
+                subscription={subscription}
+              />
+            ) : (
+              <PluginCheckoutButton
+                key={plugin.id}
+                {...checkout}
+                provider={plugin}
+                subscription={subscription}
+                display={options.displays[plugin.id]}
+                label={`${verb} ${paymentMethodPhrase(plugin.name)}`}
+              />
+            ))}
         </div>
       )}
     </>

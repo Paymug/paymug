@@ -132,6 +132,7 @@ API keys carry per-resource read / write / delete scopes — see
 | `PAYPAL_LIVE_CLIENT_SECRET` | PayPal live app Client Secret |
 | `STRIPE_SANDBOX_SECRET_KEY` | Stripe test secret key (`sk_test_…`) |
 | `STRIPE_SANDBOX_WEBHOOK_SECRET` | Stripe test webhook signing secret (`whsec_…`) |
+| `STRIPE_SANDBOX_PUBLISHABLE_KEY` / `STRIPE_LIVE_PUBLISHABLE_KEY` | Optional. Stripe publishable key (`pk_…`) for the on-page card form |
 | `STRIPE_LIVE_SECRET_KEY` | Stripe live secret key (`sk_live_…`) |
 | `STRIPE_LIVE_WEBHOOK_SECRET` | Stripe live webhook signing secret (`whsec_…`) |
 | `SEPAY_SANDBOX_MERCHANT_ID` / `SEPAY_SANDBOX_SECRET_KEY` / `SEPAY_SANDBOX_IPN_SECRET` | SEPay sandbox credentials |

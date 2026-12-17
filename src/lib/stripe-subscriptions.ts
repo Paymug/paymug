@@ -7,7 +7,7 @@ import {
 } from "./feature-records";
 import { findOrderById, findProductById } from "./db";
 import {
-  notifyPaymentReceived,
+  notifySubscriptionRenewed,
   notifySubscriptionCreated,
   notifySubscriptionUpdated,
 } from "./notification-events";
@@ -147,6 +147,12 @@ export async function ensureStripeSubscriptionRecord(
     order.userId,
     record,
     `subscription-created:stripe:${session.subscription}`,
+    paidNow
+      ? {
+          amount: session.amount_total ?? order.amount,
+          currency: order.currency,
+        }
+      : undefined,
   );
   return record;
 }
@@ -207,7 +213,7 @@ export async function handleStripeInvoicePaid(
     },
   });
   if (order) {
-    await notifyPaymentReceived(order);
+    await notifySubscriptionRenewed(record.userId, updated || record, order);
     await sendStoreOrderPaymentEmail({ order });
   }
   if (updated && updated.status !== previousStatus) {

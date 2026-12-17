@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { getCheckoutDisplays } from "@/lib/checkout-display";
 import { findProductById } from "@/lib/db";
 import { isInvoiceOrder } from "@/lib/invoice-order.utils";
 import { getPayPalCredentials, getStripeCredentials } from "@/lib/payment-credentials";
@@ -48,6 +49,7 @@ export async function getPaymentSwitch(
     paypalClientId: paypal?.clientId,
     stripe: Boolean(stripe),
     plugins,
+    displays: await getCheckoutDisplays(store.id, methods, product.environment),
     subscription: isSubscriptionProduct(product),
     mode: order.environment,
     currency: product.currency,

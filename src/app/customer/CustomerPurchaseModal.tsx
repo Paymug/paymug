@@ -14,7 +14,7 @@ import { useBrowserTimeZone } from "@/components/use-browser-time-zone";
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { ProductDescription } from "@/components/ProductDescription";
-import { formatMoney } from "@/lib/format";
+import { formatGatewayName, formatMoney } from "@/lib/format";
 import {
   formatProductFileSize,
   getProductFileDownloadUrl,
@@ -264,7 +264,11 @@ export function CustomerPurchaseModal({
                     )}
                     {purchase.transactionFeeAmount > 0 && (
                       <div className="flex justify-between gap-5">
-                        <dt className="text-[#85859d]">Transaction fee</dt>
+                        <dt className="text-[#85859d]">
+                          {purchase.gateway === "free"
+                            ? "Transaction fee"
+                            : `${formatGatewayName(purchase.gateway)} transaction fee`}
+                        </dt>
                         <dd className="font-medium">
                           {formatMoney(purchase.transactionFeeAmount, purchase.currency)}
                         </dd>

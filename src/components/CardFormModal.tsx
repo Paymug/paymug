@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { isEmbedPage, useEmbedOverlay } from "./embed-bridge.utils";
 import { Alert } from "./ui";
 import type { CardFormModalProps } from "./card-form.types";
 
@@ -13,16 +14,24 @@ export function CardFormModal({
   onClose,
   children,
 }: CardFormModalProps) {
+  useEmbedOverlay(!inline);
   const form = (
     <>
       {error && <Alert>{error}</Alert>}
       {children}
-      <p className="text-center text-xs text-muted">
-        Form not showing?{" "}
-        <a className="underline" href={pageUrl}>
-          Pay on {providerName}&apos;s page
-        </a>
-      </p>
+      {pageUrl && (
+        <p className="text-center text-xs text-muted">
+          Form not showing?{" "}
+          {/* A provider's page does not work inside the embed's box. */}
+          <a
+            className="underline"
+            href={pageUrl}
+            target={isEmbedPage() ? "_top" : undefined}
+          >
+            Pay on {providerName}&apos;s page
+          </a>
+        </p>
+      )}
     </>
   );
   if (inline) return <div className="space-y-3 text-sm">{form}</div>;
