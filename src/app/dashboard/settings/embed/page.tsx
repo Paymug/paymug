@@ -21,7 +21,7 @@ export default async function EmbedSettingsPage() {
   );
 
   return (
-    <div className={`${dashboardPageClass} !max-w-6xl pt-6`}>
+    <div className={`${dashboardPageClass} !max-w-none pt-6`}>
       <h1 className="sr-only">Embed</h1>
       <EmbedSettings
         products={products}

@@ -46,10 +46,14 @@ attributes on the `div`:
 | Affiliate code | `data-paymug-ref` | Credits an affiliate. |
 | Custom data | `data-paymug-custom` | Saved on the order and sent in webhooks as `data.custom`. JSON, for example `'{"workspace_id":"w1"}'`. |
 | Pop-up payment | `data-paymug-popup="true"` | Card providers like Whop show a Pay button that opens their form in a pop-up. |
+| Product content | `data-paymug-content="left"` or `"right"` | Shows the product image and description beside the payment box. Leave out for the payment box alone. |
 
 ## What the buyer sees
 
 - The box grows and shrinks to fit. No scrollbars.
+- With **Product content** on, the image and description sit left or right of
+  the payment box (content up to 600px wide, both centered). On narrow
+  screens they stack.
 - After payment the box shows the thank-you, downloads, license key and bank
   details.
 - Your page gets a `paymug:paid` event on the `div`. It has the product only,

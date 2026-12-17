@@ -7,6 +7,8 @@ export interface BuyPageSearchParams extends CheckoutSearchParams {
   preview?: string;
   ref?: string;
   popup?: string;
+  /** Embed only: which side the product content sits on. */
+  content?: string;
   /** Embed only: the seller page, and whether this is a dashboard preview. */
   from?: string;
   amount?: string;

@@ -2,7 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import {
+  Cancel01Icon,
+  ComputerDesk01Icon,
+  Copy01Icon,
+  Maximize01Icon,
+  SmartPhone01Icon,
+  Tablet01Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
 import { buildEmbedSnippet } from "@/lib/product-embed.utils";
 import { FormSwitch } from "@/components/FormSwitch";
 import { Alert, Button, Input, Select } from "@/components/ui";
@@ -11,6 +19,13 @@ import type {
   EmbedCustomField,
   EmbedSettingsProps,
 } from "./EmbedSettings.types";
+
+const deviceWidths = { desktop: undefined, tablet: 768, mobile: 375 } as const;
+const devices = [
+  { id: "desktop", label: "Desktop", icon: ComputerDesk01Icon },
+  { id: "tablet", label: "Tablet", icon: Tablet01Icon },
+  { id: "mobile", label: "Mobile", icon: SmartPhone01Icon },
+] as const;
 
 /** Pick a product and options, copy the code, and see the box below. */
 export function EmbedSettings({
@@ -28,6 +43,9 @@ export function EmbedSettings({
   const [copied, setCopied] = useState(false);
   const [maxWidth, setMaxWidth] = useState("");
   const [popup, setPopup] = useState(false);
+  const [content, setContent] = useState<"none" | "left" | "right">("none");
+  const [fullscreen, setFullscreen] = useState(false);
+  const [device, setDevice] = useState<keyof typeof deviceWidths>("desktop");
   const previewBox = useRef<HTMLDivElement>(null);
   // Unknown only when the store has no address set: this page's will do.
   const [pageOrigin] = useState(() =>
@@ -46,6 +64,7 @@ export function EmbedSettings({
     variant,
     ref,
     popup,
+    content: content === "none" ? undefined : content,
     custom,
   };
   const code = buildEmbedSnippet({ ...options, origin: origin ?? pageOrigin });
@@ -62,13 +81,22 @@ export function EmbedSettings({
     // A look from the dashboard is not a visit.
     holder.firstElementChild?.setAttribute("data-paymug-preview", "true");
     box.appendChild(holder);
+    // Always run the current embed.js, not one left over from earlier.
+    delete window.Paymug;
     const script = document.createElement("script");
-    script.src = "/embed.js";
-    script.onload = () => window.Paymug?.scan();
+    script.src = `/embed.js?v=${Date.now()}`;
     box.appendChild(script);
-    if (window.Paymug) window.Paymug.scan();
     return () => box.replaceChildren();
   }, [previewCode, productId]);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [fullscreen]);
 
   function updateField(id: number, change: Partial<EmbedCustomField>) {
     setFields((list) =>
@@ -97,14 +125,71 @@ export function EmbedSettings({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="min-w-0 space-y-8">
-        <div className="max-h-[calc(100vh-8rem)] overflow-y-auto rounded-t-xl bg-[#f6f6f4] p-6">
+        <div
+          className={
+            fullscreen
+              ? "fixed inset-0 z-50 flex flex-col bg-[#f6f6f4]"
+              : "group relative"
+          }
+        >
+          {fullscreen ? (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-white px-4 py-2">
+              <div className="flex gap-1">
+                {devices.map(({ id, label, icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDevice(id)}
+                    aria-pressed={device === id}
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ${
+                      device === id
+                        ? "bg-foreground text-white"
+                        : "text-foreground hover:bg-[#f6f6f4]"
+                    }`}
+                  >
+                    <HugeiconsIcon icon={icon} size={16} aria-hidden />
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => setFullscreen(false)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-foreground hover:bg-[#f6f6f4]"
+              >
+                <HugeiconsIcon icon={Cancel01Icon} size={16} aria-hidden />
+                Close
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setFullscreen(true)}
+              aria-label="Full screen"
+              className="absolute right-3 top-3 z-10 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-white text-foreground opacity-0 shadow-sm transition hover:bg-[#f6f6f4] focus:opacity-100 group-hover:opacity-100"
+            >
+              <HugeiconsIcon icon={Maximize01Icon} size={16} aria-hidden />
+            </button>
+          )}
           <div
-            ref={previewBox}
-            className="mx-auto w-full"
-            style={{
-              maxWidth: Number(maxWidth) > 0 ? `${maxWidth}px` : undefined,
-            }}
-          />
+            className={
+              fullscreen
+                ? "flex-1 overflow-y-auto p-6"
+                : "max-h-[calc(100vh-8rem)] overflow-y-auto rounded-t-xl bg-[#f6f6f4] p-6"
+            }
+          >
+            <div
+              ref={previewBox}
+              className="mx-auto w-full"
+              style={{
+                maxWidth: fullscreen
+                  ? deviceWidths[device]
+                  : Number(maxWidth) > 0
+                    ? `${maxWidth}px`
+                    : undefined,
+              }}
+            />
+          </div>
         </div>
       </div>
       <aside className="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:self-start lg:overflow-y-auto">
@@ -146,6 +231,16 @@ export function EmbedSettings({
           description="Card providers open their form in a pop-up."
           checked={popup}
           onToggle={setPopup}
+        />
+        <Select
+          label="Product content"
+          value={content}
+          onValueChange={(value) => setContent(value as typeof content)}
+          options={[
+            { value: "none", label: "None" },
+            { value: "left", label: "Left of payment box" },
+            { value: "right", label: "Right of payment box" },
+          ]}
         />
         <Input
           label="Preview max width (px)"

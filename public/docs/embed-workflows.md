@@ -42,6 +42,7 @@ Use this to put a Paymug payment box on a seller's website. Use test mode first.
 | `data-paymug-ref` | Affiliate code. |
 | `data-paymug-custom` | JSON object, saved on the order, sent as `data.custom` in webhooks. |
 | `data-paymug-popup` | `true`: card providers (Whop, Vezmo) show a Pay button that opens a pop-up. |
+| `data-paymug-content` | `left` or `right`: show the product image and description beside the payment box (max 600px wide, stacked on narrow screens). Leave out for the payment box alone. |
 
 - Escape quotes in values. Use single quotes around the JSON in
   `data-paymug-custom`.

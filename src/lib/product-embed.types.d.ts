@@ -14,6 +14,8 @@ export interface EmbedSnippetOptions {
   ref?: string;
   /** Card providers open their form in a pop-up behind a button. */
   popup?: boolean;
+  /** Show the product image and description beside the payment box. */
+  content?: "left" | "right";
   /** Extra data saved on the order. */
   custom?: Record<string, string>;
 }

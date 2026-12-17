@@ -20,6 +20,7 @@ export function buildEmbedSnippet({
   variant,
   ref,
   popup,
+  content,
   custom,
 }: EmbedSnippetOptions) {
   const entries = Object.entries(custom ?? {}).filter(
@@ -33,6 +34,7 @@ export function buildEmbedSnippet({
     attribute("data-paymug-variant", variant?.trim()),
     attribute("data-paymug-ref", ref?.trim()),
     popup ? ' data-paymug-popup="true"' : "",
+    content ? ` data-paymug-content="${content}"` : "",
     entries.length
       ? attribute(
           "data-paymug-custom",

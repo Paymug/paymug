@@ -16,6 +16,7 @@
     paymugVariant: "variant",
     paymugRef: "ref",
     paymugPopup: "popup",
+    paymugContent: "content",
     paymugPreview: "preview",
   };
 

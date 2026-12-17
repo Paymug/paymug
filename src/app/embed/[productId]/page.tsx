@@ -5,6 +5,7 @@ import { ProductConfigurationPicker } from "@/components/ProductConfigurationPic
 import type { CheckoutClientProps } from "@/app/buy/[productId]/CheckoutClient.types";
 import type { CheckoutDisplays } from "@/lib/checkout-display.types";
 import { VisitorAnalyticsTracker } from "@/components/VisitorAnalyticsTracker";
+import { ProductDescription } from "@/components/ProductDescription";
 import { cardClass } from "@/components/ui.styles";
 import { modePath } from "@/lib/store-mode.utils";
 
@@ -36,7 +37,15 @@ export default async function EmbedCheckoutPage({
   const hasPicker =
     !seatAddOn && Boolean(product.options.length || product.bundles.length);
 
-  return (
+  const side =
+    query.content === "left" || query.content === "right"
+      ? query.content
+      : undefined;
+  const hasContent = Boolean(
+    side && (product.imageUrl || product.description),
+  );
+
+  const payment = (
     <div className={`${cardClass} overflow-hidden`}>
       <VisitorAnalyticsTracker
         storeId={checkoutProps.storeId}
@@ -76,6 +85,32 @@ export default async function EmbedCheckoutPage({
             : checkoutProps.displays
         }
       />
+    </div>
+  );
+
+  if (!hasContent) return payment;
+
+  return (
+    <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-center">
+      <div
+        className={`min-w-0 md:max-w-[600px] md:flex-1 ${side === "left" ? "md:order-1" : "md:order-2"}`}
+      >
+        {product.imageUrl && (
+          <img
+            src={product.imageUrl}
+            alt={product.name}
+            className="mb-6 aspect-video w-full rounded-xl object-cover"
+          />
+        )}
+        {product.description && (
+          <ProductDescription value={product.description} />
+        )}
+      </div>
+      <div
+        className={`w-full md:w-86 md:shrink-0 ${side === "left" ? "md:order-2" : "md:order-1"}`}
+      >
+        {payment}
+      </div>
     </div>
   );
 }
