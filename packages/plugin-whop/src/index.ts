@@ -152,11 +152,17 @@ async function findOrCreateProduct(
   rawTitle: string,
 ) {
   const title = rawTitle.slice(0, 40);
+  // Without `account_id` Whop searches the public marketplace, never the
+  // seller's own products, so a copy was made on every checkout.
   // Search is sometimes down (the sandbox says so); a new product still works.
-  const found = await callWhop<WhopList<WhopProduct>>(
-    context,
-    `/products?query=${encodeURIComponent(title)}&first=50`,
-  ).catch(() => undefined);
+  const found = await callWhop<{ id: string }>(context, "/accounts/me")
+    .then((account) =>
+      callWhop<WhopList<WhopProduct>>(
+        context,
+        `/products?account_id=${encodeURIComponent(account.id)}&query=${encodeURIComponent(title)}&first=50`,
+      ),
+    )
+    .catch(() => undefined);
   const existing = found?.data.find((product) => product.title === title);
   if (existing) return existing.id;
   const created = await callWhop<WhopProduct>(context, "/products", {
