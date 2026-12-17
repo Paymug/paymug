@@ -36,7 +36,8 @@ open the Paymug checkout page.
 ## Options
 
 Set these in the panel on the right, under **Prefilled details**. They become
-attributes on the `div`:
+attributes on the `div`. The panel remembers your choices in this browser, so
+it opens the same next time:
 
 | Option | Attribute | What it does |
 | --- | --- | --- |
@@ -50,6 +51,8 @@ attributes on the `div`:
 
 ## What the buyer sees
 
+- While loading, grey shapes show where the content will be, so the page does
+  not jump. Fixed labels like "Email" and "Total" show right away.
 - The box grows and shrinks to fit. No scrollbars.
 - With **Product content** on, the image and description sit left or right of
   the payment box (content up to 600px wide, both centered). On narrow

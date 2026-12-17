@@ -20,6 +20,7 @@ import type {
   EmbedSettingsProps,
 } from "./EmbedSettings.types";
 
+const storageKey = "paymug-embed-settings";
 const deviceWidths = { desktop: undefined, tablet: 768, mobile: 375 } as const;
 const devices = [
   { id: "desktop", label: "Desktop", icon: ComputerDesk01Icon },
@@ -71,6 +72,60 @@ export function EmbedSettings({
   // The preview loads from this page's own address, so it works before the
   // store's domain does. It starts over whenever the code changes.
   const previewCode = buildEmbedSnippet({ ...options, origin: "" });
+
+  // Remember the choices in this browser, so the page opens as it was left.
+  const [restored, setRestored] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
+      if (published.some((item) => item.id === saved.productId)) {
+        setProductId(saved.productId);
+      }
+      if (typeof saved.email === "string") setEmail(saved.email);
+      if (typeof saved.discount === "string") setDiscount(saved.discount);
+      if (typeof saved.variant === "string") setVariant(saved.variant);
+      if (typeof saved.ref === "string") setRef(saved.ref);
+      if (typeof saved.maxWidth === "string") setMaxWidth(saved.maxWidth);
+      if (typeof saved.popup === "boolean") setPopup(saved.popup);
+      if (["none", "left", "right"].includes(saved.content)) {
+        setContent(saved.content);
+      }
+      if (Array.isArray(saved.fields)) {
+        setFields(
+          saved.fields.filter(
+            (field: EmbedCustomField) =>
+              typeof field?.key === "string" &&
+              typeof field?.value === "string",
+          ),
+        );
+      }
+    } catch {
+      // Nothing saved, or it cannot be read: start fresh.
+    }
+    setRestored(true);
+    // Only once, when the page opens.
+  }, []);
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          productId,
+          email,
+          discount,
+          variant,
+          ref,
+          maxWidth,
+          popup,
+          content,
+          fields,
+        }),
+      );
+    } catch {
+      // Storage is full or blocked: the choices just are not kept.
+    }
+  }, [restored, productId, email, discount, variant, ref, maxWidth, popup, content, fields]);
 
   useEffect(() => {
     const box = previewBox.current;

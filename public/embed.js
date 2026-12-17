@@ -42,6 +42,40 @@
     return url.href;
   }
 
+  /** Grey shapes over the box until the page inside is ready. */
+  function placeholder(box) {
+    if (!document.getElementById("paymug-skeleton-style")) {
+      const style = document.createElement("style");
+      style.id = "paymug-skeleton-style";
+      style.textContent =
+        "@keyframes paymug-pulse{50%{opacity:.5}}" +
+        ".paymug-skeleton{position:absolute;inset:0;z-index:1;display:flex;gap:24px;justify-content:center;align-items:flex-start;box-sizing:border-box;pointer-events:none;background:inherit}" +
+        ".paymug-skeleton *{box-sizing:border-box}" +
+        ".paymug-skeleton i{display:block;border-radius:8px;background:#f0f0f4;animation:paymug-pulse 1.5s ease-in-out infinite}" +
+        ".paymug-skeleton b{display:block;width:100%;max-width:344px;padding:24px;border:1px solid #e8e8ee;border-radius:16px;background:#fff}" +
+        ".paymug-skeleton b i{margin-bottom:16px}" +
+        ".paymug-skeleton u{display:block;flex:1;max-width:600px;text-decoration:none}" +
+        ".paymug-skeleton u i{margin-bottom:12px}";
+      document.head.appendChild(style);
+    }
+    const side = box.dataset.paymugContent;
+    const content =
+      side === "left" || side === "right"
+        ? '<u style="order:' + (side === "left" ? 1 : 2) + '"><i style="height:240px"></i><i style="height:14px"></i><i style="height:14px;width:85%"></i><i style="height:14px;width:60%"></i></u>'
+        : "";
+    const card =
+      '<b style="order:' + (side === "left" ? 2 : 1) + '"><i style="height:40px"></i><i style="height:16px;width:50%"></i><i style="height:16px"></i><i style="height:44px;margin:0"></i></b>';
+    const cover = document.createElement("div");
+    cover.className = "paymug-skeleton";
+    cover.setAttribute("aria-hidden", "true");
+    cover.innerHTML = content + card;
+    if (getComputedStyle(box).position === "static") {
+      box.style.position = "relative";
+    }
+    box.appendChild(cover);
+    return cover;
+  }
+
   function mount(box) {
     if (!box.dataset.paymugProduct || box.querySelector("iframe")) return;
     const frame = document.createElement("iframe");
@@ -50,7 +84,17 @@
     frame.allow = "payment";
     frame.style.cssText = "display:block;width:100%;height:480px;border:0";
     box.appendChild(frame);
-    embeds.push({ box, frame });
+    const cover = placeholder(box);
+    const embed = { box, frame, cover };
+    // Never leave the grey shapes on screen if the page cannot say hello.
+    embed.giveUp = setTimeout(() => uncover(embed), 10000);
+    embeds.push(embed);
+  }
+
+  function uncover(embed) {
+    clearTimeout(embed.giveUp);
+    embed.cover?.remove();
+    embed.cover = undefined;
   }
 
   /** Covers the whole page with the box's frame, keeping its place. */
@@ -114,6 +158,7 @@
     if (data.type === "ready") {
       // A new page in the box: nothing covers this one any more.
       overlay(embed, false);
+      uncover(embed);
       source.postMessage({ source: "paymug-host" }, origin);
     } else if (data.type === "height") {
       if (!embed.restore && Number(data.height) > 0) {
