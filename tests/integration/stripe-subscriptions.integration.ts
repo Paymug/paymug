@@ -173,9 +173,14 @@ test("Stripe-side cancellation syncs and cannot be undone by a late update", asy
   const { handleStripeSubscriptionChange } = await import("../../src/lib/stripe-subscriptions");
   const ctx = { userId: USER, mode: "sandbox" as const, deleted: false };
   await handleStripeSubscriptionChange({ id: "sub_a", status: "active", cancel_at_period_end: true }, ctx);
-  assert.equal(await statusFor("sub_a"), "active");
+  assert.equal(await statusFor("sub_a"), "cancelled", "scheduled cancel counts now");
   assert.equal((await recordFor("sub_a")).cancelAtPeriodEnd, true);
-  await handleStripeSubscriptionChange({ id: "sub_a", status: "canceled" }, { ...ctx, deleted: true });
+  await handleStripeSubscriptionChange({ id: "sub_a", status: "active", cancel_at_period_end: false }, ctx);
+  assert.equal(await statusFor("sub_a"), "active", "taking the cancel back resumes");
+  assert.equal((await recordFor("sub_a")).cancelledAt, null);
+  await handleStripeSubscriptionChange({ id: "sub_a", status: "active", cancel_at: 2_000_000_000 }, ctx);
+  assert.equal(await statusFor("sub_a"), "cancelled", "cancel date alone counts");
+  await handleStripeSubscriptionChange({ id: "sub_a", status: "canceled", cancel_at_period_end: true }, { ...ctx, deleted: true });
   assert.equal(await statusFor("sub_a"), "cancelled");
   const data = await recordFor("sub_a");
   assert.ok(data.cancelledAt);

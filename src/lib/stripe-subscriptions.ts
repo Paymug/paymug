@@ -288,25 +288,40 @@ export async function handleStripeSubscriptionChange(
     context.userId,
   );
   if (!record) return;
-  const mapped = context.deleted
-    ? "cancelled"
-    : mapStripeSubscriptionStatus(subscription.status);
+  // A cancel set for the period end counts as cancelled right away, as with
+  // PayPal and Whop.
+  const scheduled =
+    !context.deleted &&
+    Boolean(subscription.cancel_at_period_end || subscription.cancel_at);
+  const mapped =
+    context.deleted || scheduled
+      ? "cancelled"
+      : mapStripeSubscriptionStatus(subscription.status);
   const previousStatus = record.status;
   const wasTerminal = isTerminalSubscriptionStatus(previousStatus);
-  const nextStatus = mapped && !wasTerminal ? mapped : previousStatus;
+  // The customer took back a scheduled cancel before Stripe ended it.
+  const resumed =
+    previousStatus === "cancelled" &&
+    record.data.cancelAtPeriodEnd === true &&
+    record.data.stripeStatus !== "canceled" &&
+    (mapped === "active" || mapped === "trialing");
+  const nextStatus =
+    mapped && (!wasTerminal || resumed) ? mapped : previousStatus;
 
   const updated = await updateFeatureRecord(record.id, record.userId, {
     status: nextStatus,
     data: {
       ...record.data,
       stripeStatus: context.deleted ? "canceled" : subscription.status,
-      cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end),
+      cancelAtPeriodEnd:
+        scheduled || Boolean(subscription.cancel_at_period_end),
       ...(nextStatus === "cancelled" && !wasTerminal
         ? {
             cancelledAt: new Date().toISOString(),
             cancelledBy: record.data.cancelledBy ?? "provider",
           }
         : {}),
+      ...(resumed ? { cancelledAt: null, cancelledBy: null } : {}),
     },
   });
   if (!updated || nextStatus === previousStatus) return;

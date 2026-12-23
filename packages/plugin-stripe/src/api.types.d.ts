@@ -87,5 +87,7 @@ export interface StripeSubscription {
   /** "active" | "trialing" | "past_due" | "unpaid" | "canceled" | "paused" | "incomplete" | "incomplete_expired" */
   status: string;
   cancel_at_period_end?: boolean;
+  /** Unix seconds; set when a cancel is scheduled (flexible billing). */
+  cancel_at?: number | null;
   metadata?: Record<string, string> | null;
 }
