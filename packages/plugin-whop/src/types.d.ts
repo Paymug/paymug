@@ -14,7 +14,8 @@ export interface WhopPayment {
   paid_at?: string | null;
   total?: WhopMoney | null;
   surcharge?: WhopMoney | null;
-  tax?: { amount?: WhopMoney | null; behavior?: string | null } | null;
+  tax_amount?: WhopMoney | null;
+  tax_behavior?: string | null;
   failure_message?: string | null;
 }
 

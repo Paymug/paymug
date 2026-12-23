@@ -79,7 +79,7 @@ const cents = (money: { amount: string | number } | null | undefined) =>
 /** Our price: `total` also holds what Whop adds on top for the buyer. */
 function paidAmount(payment: WhopPayment) {
   const addedTax =
-    payment.tax?.behavior === "exclusive" ? cents(payment.tax.amount) : 0;
+    payment.tax_behavior === "exclusive" ? cents(payment.tax_amount) : 0;
   return cents(payment.total) - addedTax - cents(payment.surcharge);
 }
 
