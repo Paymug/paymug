@@ -11,6 +11,7 @@ import type { DashboardModalProps } from "./DashboardModal.types";
 
 export function DashboardModal({
   title,
+  headerAction,
   children,
   onClose,
 }: DashboardModalProps) {
@@ -66,6 +67,7 @@ export function DashboardModal({
           <h2 id={titleId} className="text-lg font-semibold text-[#333]">
             {title}
           </h2>
+          {headerAction && <div className="ml-auto mr-2">{headerAction}</div>}
           <button
             type="button"
             className={`${dashboardIconButtonClass} !h-8 !w-8`}

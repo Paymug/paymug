@@ -1,6 +1,9 @@
 "use client";
 
+import { ShoppingBag01Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useState, type FormEvent } from "react";
+import { dashboardIconButtonClass } from "@/components/dashboard/dashboard.styles";
 import { FormSwitch } from "@/components/FormSwitch";
 import { Alert, Button, Input, Select, Textarea } from "@/components/ui";
 import {
@@ -10,6 +13,7 @@ import {
   renderCheckoutReminderEmail,
 } from "@/lib/checkout-reminder-email";
 import { getProductPublicPath } from "@/lib/product-paths";
+import { RecentOrdersModal } from "./RecentOrdersModal";
 import type { AbandonedCheckoutAutomationProps } from "./AbandonedCheckoutAutomation.types";
 
 export function AbandonedCheckoutAutomation({
@@ -31,6 +35,7 @@ export function AbandonedCheckoutAutomation({
   const [preview, setPreview] = useState(false);
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [name, setName] = useState("");
+  const [showOrders, setShowOrders] = useState(false);
 
   async function toggle(nextEnabled: boolean) {
     setEnabled(nextEnabled);
@@ -102,6 +107,7 @@ export function AbandonedCheckoutAutomation({
     );
 
   return (
+    <>
     <form
       onSubmit={saveEmail}
       className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]"
@@ -225,23 +231,30 @@ export function AbandonedCheckoutAutomation({
         <div className="mt-5 space-y-3">
           {error && <Alert>{error}</Alert>}
           {saved && <Alert variant="success">Email saved</Alert>}
-          <Button type="submit" className="w-full" disabled={savingEmail}>
-            {savingEmail ? "Saving…" : "Save email"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => {
-              setSubject(defaultCheckoutReminderSubject);
-              setBody(defaultCheckoutReminderBody);
-              setSaved(false);
-            }}
-          >
-            Reset to default
-          </Button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={`${dashboardIconButtonClass} group/orders shrink-0`}
+              onClick={() => setShowOrders(true)}
+              aria-label="Recent orders"
+            >
+              <HugeiconsIcon icon={ShoppingBag01Icon} size={20} aria-hidden />
+              <span
+                role="tooltip"
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 whitespace-nowrap rounded-md bg-gray-900 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-sm transition-opacity group-hover/orders:opacity-100 group-focus-visible/orders:opacity-100"
+              >
+                Recent orders
+              </span>
+            </button>
+            <Button type="submit" className="flex-1" disabled={savingEmail}>
+              {savingEmail ? "Saving…" : "Save email"}
+            </Button>
+          </div>
         </div>
       </aside>
     </form>
+    {showOrders && <RecentOrdersModal onClose={() => setShowOrders(false)} />}
+    </>
   );
 }

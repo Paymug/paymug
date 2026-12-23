@@ -26,8 +26,13 @@ function timeValue(value: string | undefined): number {
 
 type GroupableOrder = Pick<
   Order,
-  "customerEmail" | "productId" | "status" | "createdAt"
+  "customerEmail" | "productId" | "status" | "createdAt" | "paidAt"
 >;
+
+/** A journey still waiting for payment, judged by its representative. */
+export function isIncompleteJourney(order: Pick<Order, "status">): boolean {
+  return order.status === "pending" || order.status === "failed";
+}
 
 /** The attempts shown as one row, newest row first. */
 export function groupOrderAttempts<Row extends GroupableOrder>(
@@ -43,15 +48,18 @@ export function groupOrderAttempts<Row extends GroupableOrder>(
 
   const merged: { representative: Row; attempts: Row[] }[] = [];
   for (const list of groups.values()) {
-    // Walk the attempts oldest → newest. A paid order closes the group, so any
-    // activity after a payment starts a new group.
+    // Walk the attempts oldest → newest. A payment (refunded later or not)
+    // closes the group, so any activity after it starts a new group. Paid orders
+    // count from when the money arrived, so attempts made while a bank transfer
+    // was still waiting belong to the same group.
     const sorted = [...list].sort(
-      (a, b) => timeValue(a.createdAt) - timeValue(b.createdAt),
+      (a, b) =>
+        timeValue(a.paidAt || a.createdAt) - timeValue(b.paidAt || b.createdAt),
     );
     let current: Row[] = [];
     const flush = () => {
       if (current.length === 0) return;
-      const paidOrders = current.filter((order) => order.status === "paid");
+      const paidOrders = current.filter((order) => !isIncompleteJourney(order));
       const representative = paidOrders.length
         ? paidOrders[paidOrders.length - 1]
         : [...current]
@@ -63,7 +71,7 @@ export function groupOrderAttempts<Row extends GroupableOrder>(
     };
     for (const order of sorted) {
       current.push(order);
-      if (order.status === "paid") flush();
+      if (!isIncompleteJourney(order)) flush();
     }
     flush();
   }

@@ -1,7 +1,8 @@
 export type OrderEmailKind =
   | "purchase_confirmation"
   | "payment_failed"
-  | "transfer_pending";
+  | "transfer_pending"
+  | "checkout_reminder";
 
 export interface OrderEmailLogEntry {
   id: string;
