@@ -5,7 +5,10 @@ import {
   parseLicenseActivations,
   parseLicenseSeatLimit,
 } from "@/lib/license-activations.utils";
-import { getLicenseLastActiveAt } from "@/lib/license-activity.utils";
+import {
+  getLicenseFirstSeenAt,
+  getLicenseLastActiveAt,
+} from "@/lib/license-activity.utils";
 import type { LicenseRow } from "./licenses.types";
 
 function asString(value: FeatureRecordValue | undefined): string | undefined {
@@ -53,6 +56,7 @@ export function buildLicenseRows(input: {
       activeSeats: activations.length,
       seatLimit,
       issuedAt: asString(data.issuedAt) ?? license.createdAt,
+      firstSeenAt: getLicenseFirstSeenAt(data),
       lastActiveAt: getLicenseLastActiveAt(data),
       expiresAt,
       updatesExpireAt,

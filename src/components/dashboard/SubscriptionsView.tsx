@@ -374,6 +374,13 @@ export function SubscriptionsView({
                         {record.title}
                       </td>
                     )}
+                    {table.isVisible("firstSeen") && (
+                      <td className="truncate px-4 py-3 text-muted">
+                        {record.firstSeenAt
+                          ? formatOrderListDate(record.firstSeenAt, timeZone)
+                          : "—"}
+                      </td>
+                    )}
                     {table.isVisible("lastActive") && (
                       <td className="truncate px-4 py-3 text-muted">
                         {record.lastActiveAt

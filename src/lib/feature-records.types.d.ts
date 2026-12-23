@@ -34,6 +34,8 @@ export interface FeatureRecord {
   updatedAt: string;
   /** Subscriptions list only: when their license was last checked. */
   lastActiveAt?: string;
+  /** Set with `lastActiveAt`: when a device first activated a license. */
+  firstSeenAt?: string;
 }
 
 export interface FeatureRecordInput {

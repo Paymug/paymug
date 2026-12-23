@@ -20,7 +20,7 @@ import { createPayPalPayout } from "@/lib/paypal-payouts";
 import { sendSubscriptionApprovalEmail } from "@/lib/transactional-emails";
 import { parseSubscriptionTrialDays } from "@/lib/subscription-trial.utils";
 import { jsonError } from "@/lib/utils";
-import { withSubscriptionLastActive } from "@/lib/license-activity.utils";
+import { withSubscriptionActivity } from "@/lib/license-activity.utils";
 import { slicePage } from "@/lib/table-page.utils";
 import { filterDiscounts } from "@/components/dashboard/discounts-table.utils";
 import type { DiscountStatusFilter } from "@/components/dashboard/DiscountsTable.types";
@@ -75,7 +75,7 @@ export async function GET(
         )
       : await listFeatureRecords(user.id, feature, user.environment);
   if (feature === "subscriptions") {
-    records = withSubscriptionLastActive(
+    records = withSubscriptionActivity(
       records,
       await listFeatureRecords(user.id, "licenses", user.environment),
     );

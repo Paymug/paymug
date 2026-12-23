@@ -188,10 +188,16 @@ export function positionExternalChartTooltip(
   const canvasLeft = canvasRect.left - containerRect.left;
   const canvasTop = canvasRect.top - containerRect.top;
   const padding = 10;
-  const desiredLeft = canvasLeft + caretX + 14;
+  const gap = 14;
+  const rightOfPoint = canvasLeft + caretX + gap;
   const desiredTop = canvasTop + caretY - tooltip.offsetHeight / 2;
   const maximumLeft = containerRect.width - tooltip.offsetWidth - padding;
   const maximumTop = containerRect.height - tooltip.offsetHeight - padding;
+  // Near the right edge it flips to the left, so it never covers the point.
+  const desiredLeft =
+    rightOfPoint > maximumLeft
+      ? canvasLeft + caretX - gap - tooltip.offsetWidth
+      : rightOfPoint;
   const left = Math.max(padding, Math.min(desiredLeft, maximumLeft));
   const top = Math.max(padding, Math.min(desiredTop, maximumTop));
   tooltip.style.left = `${left}px`;

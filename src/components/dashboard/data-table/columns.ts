@@ -30,6 +30,7 @@ export const licenseColumns: DataTableColumn[] = [
   { id: "expiry", label: "Expiry", width: 130 },
   { id: "customer", label: "Customer", width: 200 },
   { id: "product", label: "Product", width: 200 },
+  { id: "firstSeen", label: "First seen", width: 150 },
   { id: "lastActive", label: "Last active", width: 150 },
 ];
 
@@ -48,6 +49,7 @@ export const subscriptionColumns: DataTableColumn[] = [
   { id: "status", label: "Status", width: 150 },
   { id: "customer", label: "Customer", width: 220 },
   { id: "product", label: "Product", width: 240 },
+  { id: "firstSeen", label: "First seen", width: 150 },
   { id: "lastActive", label: "Last active", width: 150 },
   { id: "revenue", label: "Revenue", width: 150, align: "right" },
 ];
