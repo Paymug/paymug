@@ -289,6 +289,7 @@ function rowToProduct(
       row.licenseSeatLimit === null
         ? null
         : Math.max(1, row.licenseSeatLimit || 1),
+    licenseSingleDevice: row.licenseSingleDevice,
     extraSeatsEnabled: row.extraSeatsEnabled,
     extraSeatTiers: parseExtraSeatTiers(row.extraSeatTiers),
     extraSeatLabel: row.extraSeatLabel,
@@ -709,6 +710,7 @@ export async function createProduct(input: Product): Promise<Product> {
       product.licenseSeatLimit === null
         ? null
         : Math.max(1, product.licenseSeatLimit || 1),
+    licenseSingleDevice: product.licenseSingleDevice ?? false,
     extraSeatsEnabled: product.extraSeatsEnabled ?? false,
     extraSeatTiers: serializeExtraSeatTiers(product.extraSeatTiers),
     extraSeatLabel: product.extraSeatLabel?.trim() ?? "",
@@ -811,6 +813,9 @@ export async function updateProduct(
                 ? null
                 : Math.max(1, patch.licenseSeatLimit),
           }
+        : {}),
+      ...(patch.licenseSingleDevice !== undefined
+        ? { licenseSingleDevice: patch.licenseSingleDevice }
         : {}),
       ...(patch.extraSeatsEnabled !== undefined
         ? { extraSeatsEnabled: patch.extraSeatsEnabled }

@@ -74,6 +74,7 @@ const createSchema = z.object({
   licenseUpdatePeriodUnit: z.enum(["day", "week", "month", "year"]).nullable().optional(),
   licenseUpdatePeriodCount: z.number().int().min(1).max(3650).default(1),
   licenseSeatLimit: z.number().int().min(1).max(1000).nullable().default(1),
+  licenseSingleDevice: z.boolean().default(false),
   extraSeatsEnabled: z.boolean().default(false),
   extraSeatLabel: z.string().trim().max(maxExtraSeatLabelLength).default(""),
   extraSeatTiers: z.array(extraSeatTierSchema).max(maxExtraSeatTiers).default([]),
@@ -225,6 +226,8 @@ export async function POST(req: Request) {
       licenseSeatLimit: parsed.data.generateLicense
         ? parsed.data.licenseSeatLimit
         : 1,
+      licenseSingleDevice:
+        parsed.data.generateLicense && parsed.data.licenseSingleDevice,
       ...extraSeats,
       billingType,
       customAmountEnabled:

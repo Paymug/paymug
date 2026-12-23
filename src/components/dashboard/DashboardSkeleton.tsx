@@ -787,16 +787,17 @@ function DashboardPageSkeleton({ path, bare }: { path: string; bare: boolean }) 
   if (path === "/dashboard/automations") {
     return (
       <Page copy="Recover sales with automatic customer follow-ups.">
-        <div className="mt-6 rounded-2xl border border-[#e8e8ee] bg-white p-5 sm:p-6">
-          <div className="flex items-start justify-between gap-6">
-            <div>
-              <h2 className="font-semibold">Abandoned checkout reminder</h2>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#85859d]">
-                Email a signed-in customer one hour after they view a product and
-                leave without completing payment.
-              </p>
+        <div className="mt-6 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div />
+          <div className="order-first rounded-2xl border border-[#e8e8ee] bg-white p-5 lg:order-none">
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="font-medium">Abandoned checkout reminder</h2>
+              <Switch />
             </div>
-            <Switch />
+            <p className="mt-2 text-sm leading-6 text-[#85859d]">
+              Email a signed-in customer one hour after they view a product and
+              leave without completing payment.
+            </p>
           </div>
         </div>
       </Page>

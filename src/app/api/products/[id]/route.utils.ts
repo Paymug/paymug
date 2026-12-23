@@ -7,6 +7,7 @@ const purchaseOnlyProductFields = [
   "licenseUpdatePeriodUnit",
   "licenseUpdatePeriodCount",
   "licenseSeatLimit",
+  "licenseSingleDevice",
   "githubRepoOwner",
   "githubRepoName",
 ] as const;

@@ -92,6 +92,7 @@ const updateSchema = z.object({
   licenseUpdatePeriodUnit: z.enum(["day", "week", "month", "year"]).nullable().optional(),
   licenseUpdatePeriodCount: z.number().int().min(1).max(3650).optional(),
   licenseSeatLimit: z.number().int().min(1).max(1000).nullable().optional(),
+  licenseSingleDevice: z.boolean().optional(),
   extraSeatsEnabled: z.boolean().optional(),
   extraSeatLabel: z.string().trim().max(maxExtraSeatLabelLength).optional(),
   extraSeatTiers: z.array(extraSeatTierSchema).max(maxExtraSeatTiers).optional(),
@@ -236,6 +237,9 @@ export async function PATCH(req: Request, ctx: Ctx) {
       licenseUpdatePeriodUnit: licenseUpdatePeriod.unit,
       licenseUpdatePeriodCount: licenseUpdatePeriod.count,
       licenseSeatLimit,
+      licenseSingleDevice:
+        generateLicense &&
+        (parsed.data.licenseSingleDevice ?? existing.licenseSingleDevice),
       extraSeatsEnabled,
       extraSeatTiers,
       billingType: nextBillingType,

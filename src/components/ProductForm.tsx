@@ -104,6 +104,9 @@ export function ProductForm({
   const [licenseSeatLimit, setLicenseSeatLimit] = useState(
     String(product?.licenseSeatLimit ?? 1),
   );
+  const [licenseSingleDevice, setLicenseSingleDevice] = useState(
+    product?.licenseSingleDevice || false,
+  );
   const [extraSeatsEnabled, setExtraSeatsEnabled] = useState(
     product?.extraSeatsEnabled || false,
   );
@@ -217,6 +220,7 @@ export function ProductForm({
         ? null
         : parsedLicenseSeatLimit
       : 1,
+    licenseSingleDevice: generateLicense && licenseSingleDevice,
     extraSeatsEnabled:
       generateLicense &&
       !licenseSeatsUnlimited &&
@@ -762,6 +766,16 @@ export function ProductForm({
                 { value: "standard", label: "Standard license" },
                 { value: "perpetual", label: "Perpetual license" },
               ]}
+            />
+
+            <FormSwitch
+              label="Lock to one device"
+              description="The first device that activates the key owns it. Other devices are refused until the customer removes it from their purchase details."
+              checked={licenseSingleDevice}
+              onToggle={(checked) => {
+                setLicenseSingleDevice(checked);
+                requestAutosave(1);
+              }}
             />
 
             <Select

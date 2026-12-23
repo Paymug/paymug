@@ -85,6 +85,8 @@ export interface Store {
   affiliateAttributionModel: AffiliateAttributionModel;
   emailCampaignsEnabled: boolean;
   abandonedCheckoutRemindersEnabled: boolean;
+  abandonedCheckoutEmailSubject?: string;
+  abandonedCheckoutEmailBody?: string;
   analyticsEnabled: boolean;
   displayPurchasesEnabled: boolean;
   /** Comma-separated analytics overlay metrics (for example "orders,revenue"). */
@@ -169,6 +171,8 @@ export interface Product {
   licenseUpdatePeriodCount: number;
   /** Maximum active devices, or null for unlimited devices. */
   licenseSeatLimit: number | null;
+  /** Locks the license to the first installation that activates it. */
+  licenseSingleDevice: boolean;
   /** Lets buyers purchase seats beyond licenseSeatLimit. Needs a limited seat count. */
   extraSeatsEnabled: boolean;
   /** Graduated per-seat prices (cents) for extra seats, sorted by `from`. */

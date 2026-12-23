@@ -365,5 +365,25 @@ export const runtimeDatabaseMigrations: RuntimeDatabaseMigration[] = [
       "ALTER TABLE `orders` ADD `provider_payment_id` text;",
       "CREATE INDEX `orders_provider_payment_idx` ON `orders` (`provider_payment_id`);"
     ]
+  },
+  {
+    "name": "0043_license_single_device.sql",
+    "statements": [
+      "ALTER TABLE `products` ADD `license_single_device` integer DEFAULT false NOT NULL;"
+    ]
+  },
+  {
+    "name": "0044_order_email_logs.sql",
+    "statements": [
+      "CREATE TABLE `order_email_logs` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`user_id` text NOT NULL,\n\t`order_id` text NOT NULL,\n\t`environment` text DEFAULT 'live' NOT NULL,\n\t`kind` text NOT NULL,\n\t`to_email` text NOT NULL,\n\t`subject` text NOT NULL,\n\t`status` text NOT NULL,\n\t`error` text,\n\t`created_at` text NOT NULL,\n\tFOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `order_email_logs_order_idx` ON `order_email_logs` (`order_id`,`created_at`);"
+    ]
+  },
+  {
+    "name": "0045_abandoned_checkout_email.sql",
+    "statements": [
+      "ALTER TABLE `stores` ADD `abandoned_checkout_email_subject` text;",
+      "ALTER TABLE `stores` ADD `abandoned_checkout_email_body` text;"
+    ]
   }
 ];

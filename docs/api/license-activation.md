@@ -56,6 +56,13 @@ seats). Once the order is paid, the license `seatLimit` and `extraSeats` grow by
 that count. The order must use the original purchase email, and add-ons are not
 available for subscription products.
 
+When the product has **Lock to one device** on, only the first installation that
+activates the key gets in. Any other `instanceId` fails with "License is already
+activated on another device", and the seat fields are still returned. The first
+installation keeps refreshing as normal. No client change is needed: clients
+already handle a failed activation. A customer frees the lock by removing the
+device at `/customer` (or the client calls `deactivate`).
+
 Customers can open the licensed purchase at `/customer` to view active devices
 and remove one. A removed device fails its next validation.
 

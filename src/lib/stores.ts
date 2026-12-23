@@ -90,6 +90,9 @@ function rowToStore(row: typeof stores.$inferSelect): Store {
     emailCampaignsEnabled: row.emailCampaignsEnabled,
     abandonedCheckoutRemindersEnabled:
       row.abandonedCheckoutRemindersEnabled,
+    abandonedCheckoutEmailSubject:
+      row.abandonedCheckoutEmailSubject ?? undefined,
+    abandonedCheckoutEmailBody: row.abandonedCheckoutEmailBody ?? undefined,
     analyticsEnabled: row.analyticsEnabled,
     displayPurchasesEnabled: row.displayPurchasesEnabled,
     analyticsCommerceMetric: row.analyticsCommerceMetric ?? undefined,
@@ -463,6 +466,12 @@ export async function updateStore(
             abandonedCheckoutRemindersEnabled:
               input.abandonedCheckoutRemindersEnabled,
           }
+        : {}),
+      ...(input.abandonedCheckoutEmailSubject !== undefined
+        ? { abandonedCheckoutEmailSubject: input.abandonedCheckoutEmailSubject }
+        : {}),
+      ...(input.abandonedCheckoutEmailBody !== undefined
+        ? { abandonedCheckoutEmailBody: input.abandonedCheckoutEmailBody }
         : {}),
       ...(input.analyticsEnabled !== undefined
         ? { analyticsEnabled: input.analyticsEnabled }

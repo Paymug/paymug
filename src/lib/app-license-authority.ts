@@ -2,7 +2,7 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { featureRecords } from "@/db/schema";
+import { featureRecords, products } from "@/db/schema";
 import { proFeatures } from "./app-license.config";
 import {
   parseLicenseActivations,
@@ -43,6 +43,15 @@ async function getAuthorityLicenseError(
   return String(data.productId || "") === productId
     ? undefined
     : "This license is not for this application";
+}
+
+async function isSingleDeviceProduct(productId: string): Promise<boolean> {
+  const db = await getDb();
+  const product = await db.query.products.findFirst({
+    where: eq(products.id, productId),
+    columns: { licenseSingleDevice: true },
+  });
+  return product?.licenseSingleDevice === true;
 }
 
 function getLicenseState(
@@ -138,6 +147,20 @@ export async function activateAuthorityLicense(
   const existing = activations.find(
     (activation) => activation.instanceId === input.instanceId,
   );
+  if (
+    !existing &&
+    activations.length > 0 &&
+    (await isSingleDeviceProduct(input.productId))
+  ) {
+    return createAuthorityResponse(
+      requestUrl,
+      "invalid",
+      expiresAt,
+      "License is already activated on another device",
+      undefined,
+      currentSeats,
+    );
+  }
   if (!existing && seatLimit !== null && activations.length >= seatLimit) {
     return createAuthorityResponse(
       requestUrl,

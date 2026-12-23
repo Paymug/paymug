@@ -359,6 +359,15 @@ function OrderDetailDrawer({
                       {entry.paymentFailureDetails}
                     </p>
                   )}
+                  {entry.emails?.map((email) => (
+                    <p key={email.id} className="mt-1 text-xs text-[#6f6f84]">
+                      <span className={email.status === "failed" ? "text-red-600" : ""}>
+                        Email {email.status}
+                      </span>
+                      {` · ${email.subject} · to ${email.toEmail} · ${formatOrderDateTime(email.createdAt, timeZone)}`}
+                      {email.error ? ` · ${email.error}` : ""}
+                    </p>
+                  ))}
                 </li>
               ))}
             </ol>

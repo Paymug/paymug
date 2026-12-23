@@ -27,6 +27,7 @@ export interface ProductFormSavePayload {
   licenseUpdatePeriodUnit?: "day" | "week" | "month" | "year" | null;
   licenseUpdatePeriodCount: number;
   licenseSeatLimit: number | null;
+  licenseSingleDevice: boolean;
   extraSeatsEnabled: boolean;
   extraSeatTiers: ProductExtraSeatTier[];
   extraSeatLabel: string;

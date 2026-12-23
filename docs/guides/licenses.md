@@ -17,6 +17,10 @@ when a key is missing or cannot be activated.
 When creating a licensed product, choose a fixed device seat limit or unlimited
 devices. Each active device uses one seat.
 
+Turn on **Lock to one device** to let only the first device activate a key.
+Other devices are refused until the customer removes it from their purchase
+details.
+
 With a fixed seat limit, turn on **Sell extra seats** under the license settings
 to let buyers add seats at checkout:
 

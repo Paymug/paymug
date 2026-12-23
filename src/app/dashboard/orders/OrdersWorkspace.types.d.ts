@@ -1,4 +1,5 @@
 import type { OrderStatus, OrderGateway } from "@/lib/types";
+import type { OrderEmailLogEntry } from "@/lib/order-email-log.types";
 import type { ProductFile } from "@/lib/product-files.types";
 
 export interface DashboardOrderLicense {
@@ -24,6 +25,8 @@ export interface DashboardOrderTimelineEntry {
   paymentFailureDetails?: string;
   /** Set while a transfer order waits for money. */
   transferReference?: string;
+  /** Emails sent for this order, oldest first. */
+  emails?: OrderEmailLogEntry[];
 }
 
 export interface DashboardOrderItem {

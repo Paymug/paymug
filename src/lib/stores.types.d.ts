@@ -23,6 +23,8 @@ export interface UpdateStoreInput {
   affiliateAttributionModel?: "first_click" | "last_click";
   emailCampaignsEnabled?: boolean;
   abandonedCheckoutRemindersEnabled?: boolean;
+  abandonedCheckoutEmailSubject?: string | null;
+  abandonedCheckoutEmailBody?: string | null;
   analyticsEnabled?: boolean;
   displayPurchasesEnabled?: boolean;
   analyticsCommerceMetric?: string | null;

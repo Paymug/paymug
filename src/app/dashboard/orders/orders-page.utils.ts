@@ -7,6 +7,7 @@ import { getTransferReference } from "@/lib/payment-plugins/transfer";
 import { getLicenseEntitlementSummary } from "@/lib/license-entitlements";
 import { getOrderCustomerOrigin } from "@/lib/customer-origin.utils";
 import type { OriginVisit } from "@/lib/customer-origin.types";
+import { listOrderEmails } from "@/lib/order-email-log";
 import type { DashboardOrderItem } from "./OrdersWorkspace.types";
 
 function resolveProductPrice(order: Order): number {
@@ -74,7 +75,10 @@ export function groupOrderAttempts<Row extends GroupableOrder>(
   );
 }
 
-function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
+function groupOrders(
+  items: DashboardOrderItem[],
+  emailsByOrder: Awaited<ReturnType<typeof listOrderEmails>>,
+): DashboardOrderItem[] {
   return groupOrderAttempts(items).map(({ representative, attempts }) => ({
     ...representative,
     orderCount: attempts.length,
@@ -89,6 +93,7 @@ function groupOrders(items: DashboardOrderItem[]): DashboardOrderItem[] {
       source: order.source,
       paymentFailureDetails: order.paymentFailureDetails,
       transferReference: order.transferReference,
+      emails: emailsByOrder.get(order.id) ?? [],
     })),
   }));
 }
@@ -199,5 +204,8 @@ export async function buildDashboardOrderItems(
     };
   });
 
-  return groupOrders(items);
+  const emailsByOrder = await listOrderEmails(orders.map((order) => order.id)).catch(
+    () => new Map(),
+  );
+  return groupOrders(items, emailsByOrder);
 }

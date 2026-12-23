@@ -4,6 +4,7 @@ import { findProductForOrder, findUserById } from "./db";
 import { getProductPublicPath } from "./product-paths";
 import { getStoreById } from "./stores";
 import type { Order, PayPalMode } from "./types";
+import { sendAndLogOrderEmail } from "./order-email-log";
 import { getOrderCharge } from "./currency.utils";
 import { getRuntimeAbsoluteUrl } from "./runtime-env";
 import {
@@ -86,7 +87,17 @@ export async function sendPurchaseConfirmationEmail(
   input: PurchaseConfirmationEmailInput
 ) {
   const { content, sender } = await preparePurchaseConfirmationEmail(input);
-  return sendCloudflareEmail(content, sender);
+  try {
+    return await sendAndLogOrderEmail(
+      input.order,
+      "purchase_confirmation",
+      content,
+      () => sendCloudflareEmailStrict(content, sender),
+    );
+  } catch (error) {
+    console.error("Cloudflare transactional email failed", error);
+    return false;
+  }
 }
 
 /** Like sendPurchaseConfirmationEmail, but throws when delivery fails. */
@@ -94,7 +105,12 @@ export async function resendPurchaseConfirmationEmail(
   input: PurchaseConfirmationEmailInput
 ) {
   const { content, sender } = await preparePurchaseConfirmationEmail(input);
-  return sendCloudflareEmailStrict(content, sender);
+  return sendAndLogOrderEmail(
+    input.order,
+    "purchase_confirmation",
+    content,
+    () => sendCloudflareEmailStrict(content, sender),
+  );
 }
 
 export async function sendOrderPaymentFailedEmail(
@@ -114,14 +130,22 @@ export async function sendOrderPaymentFailedEmail(
       : `/p/${encodeURIComponent(input.order.productId)}`,
     input.requestUrl
   );
-  return sendCloudflareEmail(
-    buildOrderPaymentFailedEmail(
-      { ...input, storeLogo: store.logo },
-      store.name,
-      retryUrl
-    ),
-    store.sender
+  const content = buildOrderPaymentFailedEmail(
+    { ...input, storeLogo: store.logo },
+    store.name,
+    retryUrl
   );
+  try {
+    return await sendAndLogOrderEmail(
+      input.order,
+      "payment_failed",
+      content,
+      () => sendCloudflareEmailStrict(content, store.sender),
+    );
+  } catch (error) {
+    console.error("Cloudflare transactional email failed", error);
+    return false;
+  }
 }
 
 export async function sendSubscriptionApprovalEmail(
@@ -265,15 +289,17 @@ export async function sendTransferPendingEmail(order: Order, requestUrl: string)
       `/checkout/success?orderId=${encodeURIComponent(order.id)}`,
       requestUrl
     );
-    return await sendStoreEmail(order.userId, order.storeId, order.environment, (store) =>
-      buildTransferPendingEmail({
-        to: order.customerEmail,
-        storeName: store.name,
-        storeLogo: store.logo,
-        productName: order.productName,
-        ...getOrderCharge(order),
-        payUrl,
-      })
+    const store = await getStoreEmailContext(order.userId, order.storeId, order.environment);
+    const content = buildTransferPendingEmail({
+      to: order.customerEmail,
+      storeName: store.name,
+      storeLogo: store.logo,
+      productName: order.productName,
+      ...getOrderCharge(order),
+      payUrl,
+    });
+    return await sendAndLogOrderEmail(order, "transfer_pending", content, () =>
+      sendCloudflareEmailStrict(content, store.sender)
     );
   } catch (error) {
     console.error("Transfer pending email failed", order.id, error);

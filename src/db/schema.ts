@@ -84,6 +84,9 @@ export const stores = sqliteTable(
     )
       .notNull()
       .default(false),
+    /** null = built-in reminder text. */
+    abandonedCheckoutEmailSubject: text("abandoned_checkout_email_subject"),
+    abandonedCheckoutEmailBody: text("abandoned_checkout_email_body"),
     analyticsEnabled: integer("analytics_enabled", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -218,6 +221,9 @@ export const products = sqliteTable(
     .notNull()
     .default(1),
   licenseSeatLimit: integer("license_seat_limit").default(1),
+  licenseSingleDevice: integer("license_single_device", { mode: "boolean" })
+    .notNull()
+    .default(false),
   extraSeatsEnabled: integer("extra_seats_enabled", { mode: "boolean" })
     .notNull()
     .default(false),
@@ -776,6 +782,29 @@ export const notifications = sqliteTable(
       table.environment,
       table.sourceKey
     ),
+  ]
+);
+
+export const orderEmailLogs = sqliteTable(
+  "order_email_logs",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orderId: text("order_id").notNull(),
+    environment: text("environment", { enum: ["sandbox", "live"] })
+      .notNull()
+      .default("live"),
+    kind: text("kind").notNull(),
+    toEmail: text("to_email").notNull(),
+    subject: text("subject").notNull(),
+    status: text("status", { enum: ["sent", "failed"] }).notNull(),
+    error: text("error"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [
+    index("order_email_logs_order_idx").on(table.orderId, table.createdAt),
   ]
 );
 
