@@ -12,6 +12,8 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useMemo, useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
+import Link from "next/link";
+import { getCustomerPath } from "@/lib/customer-link.utils";
 import { CustomSelect } from "@/components/CustomSelect";
 import { Button } from "@/components/ui";
 import { StatusMultiFilter } from "./StatusMultiFilter";
@@ -394,6 +396,13 @@ export function SubscriptionsView({
                         {record.title}
                       </td>
                     )}
+                    {table.isVisible("lastActive") && (
+                      <td className="truncate px-4 py-3 text-muted">
+                        {record.lastActiveAt
+                          ? formatOrderListDate(record.lastActiveAt, timeZone)
+                          : "—"}
+                      </td>
+                    )}
                     {table.isVisible("revenue") && (
                       <td className="truncate px-4 py-3 text-right font-medium tabular-nums">
                         {formatSubscriptionRevenue(record)}
@@ -562,7 +571,10 @@ function SubscriptionDetailDrawer({
 
         <section>
           <h3 className="mb-3 text-sm font-semibold text-[#2a2a33]">Customer</h3>
-          <div className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-4 py-3">
+          <Link
+            href={getCustomerPath(email)}
+            className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-4 py-3 transition hover:bg-[#fafafd]"
+          >
             <CustomerAvatar
               name={name}
               email={email}
@@ -573,7 +585,7 @@ function SubscriptionDetailDrawer({
               <p className="truncate font-medium text-[#2a2a33]">{name || "—"}</p>
               <p className="mt-0.5 truncate text-sm text-[#8b8ba3]">{email}</p>
             </div>
-          </div>
+          </Link>
         </section>
 
         <section>

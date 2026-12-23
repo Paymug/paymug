@@ -9,6 +9,7 @@ export interface LicenseRow {
   activeSeats: number;
   seatLimit: number | null;
   issuedAt: string;
+  lastActiveAt?: string;
   expiresAt?: string;
   updatesExpireAt?: string;
   expiry?: string;

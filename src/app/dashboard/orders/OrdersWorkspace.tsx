@@ -30,6 +30,7 @@ import {
   getProductFileDownloadUrl,
 } from "@/lib/product-files.utils";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
+import { getCustomerPath } from "@/lib/customer-link.utils";
 import type {
   DashboardOrderItem,
   OrdersWorkspaceProps,
@@ -180,7 +181,10 @@ function OrderDetailDrawer({
           <h3 className="mb-3 text-sm font-semibold text-[#2a2a33]">
             Customer
           </h3>
-          <div className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-4 py-3">
+          <Link
+            href={getCustomerPath(order.customerEmail)}
+            className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-4 py-3 transition hover:bg-[#fafafd]"
+          >
             <CustomerAvatar
               name={order.customerName}
               email={order.customerEmail}
@@ -195,7 +199,7 @@ function OrderDetailDrawer({
                 {order.customerEmail}
               </p>
             </div>
-          </div>
+          </Link>
           <dl className="mt-3 rounded-xl border border-[#ececf1] px-4 py-3 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-[#8b8ba3]">Source</dt>

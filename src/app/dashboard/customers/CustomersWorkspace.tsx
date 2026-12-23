@@ -32,11 +32,12 @@ import type {
 
 export function CustomersWorkspace({
   customers,
+  openCustomer,
   page,
   stats,
 }: CustomersWorkspaceProps) {
   const timeZone = useTimeZone();
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerSummary>();
+  const [selectedCustomer, setSelectedCustomer] = useState(openCustomer);
   const server = useUrlPaging(page);
   const table = useDataTable("customers", customerColumns, { server });
   const totalCustomers = stats.total;
@@ -195,7 +196,12 @@ export function CustomersWorkspace({
       {selectedCustomer && (
         <CustomerDetailsDrawer
           customer={selectedCustomer}
-          onClose={() => setSelectedCustomer(undefined)}
+          onClose={() => {
+            setSelectedCustomer(undefined);
+            if (openCustomer) {
+              window.history.replaceState(null, "", "/dashboard/customers");
+            }
+          }}
         />
       )}
     </>

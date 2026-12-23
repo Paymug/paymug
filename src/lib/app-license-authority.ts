@@ -1,5 +1,6 @@
 import "server-only";
 
+import { markLicenseChecked } from "@/lib/license-activity";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { featureRecords, products } from "@/db/schema";
@@ -233,6 +234,7 @@ export async function validateAuthorityLicense(
       authorityError,
     );
   }
+  await markLicenseChecked(license.id);
   const expiresAt =
     typeof data.expiresAt === "string" ? data.expiresAt : undefined;
   const state = getLicenseState(license.status, data);

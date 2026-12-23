@@ -613,7 +613,7 @@ function DashboardPageSkeleton({ path, bare }: { path: string; bare: boolean }) 
       </Page>
     );
   }
-  if (path === "/dashboard/customers") {
+  if (path === "/dashboard/customers" || path.startsWith("/dashboard/customers/")) {
     return (
       <Page>
         <Header copy="The people who purchase from your store." />

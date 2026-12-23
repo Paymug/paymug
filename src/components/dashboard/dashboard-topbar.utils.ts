@@ -42,5 +42,6 @@ export function getDashboardTopbarTitle(pathname: string): string {
   }
   if (pathname.startsWith("/dashboard/settings/payments/")) return "Payments";
   if (pathname.startsWith("/dashboard/setup/")) return "Setup";
+  if (pathname.startsWith("/dashboard/customers/")) return "Customers";
   return dashboardTitles[pathname] ?? "Dashboard";
 }

@@ -11,6 +11,8 @@ import { createPortal } from "react-dom";
 import { useTimeZone } from "@/components/dashboard/TimeZoneProvider";
 import { fromWallClockIso, toWallClockIso } from "@/lib/timezone";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
+import Link from "next/link";
+import { getCustomerPath } from "@/lib/customer-link.utils";
 import { Button, Input } from "@/components/ui";
 import { CustomerLicenseActivations } from "../customers/CustomerLicenseActivations";
 import { formatCustomerDate } from "../customers/customers.utils";
@@ -214,7 +216,10 @@ export function LicenseDetailsDrawer({
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-          <div className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-3.5 py-3">
+          <Link
+            href={getCustomerPath(license.customerEmail)}
+            className="flex items-center gap-3 rounded-xl border border-[#ececf1] px-3.5 py-3 transition hover:bg-[#fafafd]"
+          >
             <CustomerAvatar
               name={license.customerName}
               email={license.customerEmail}
@@ -229,7 +234,7 @@ export function LicenseDetailsDrawer({
                 {license.customerEmail}
               </p>
             </div>
-          </div>
+          </Link>
 
           <dl className="mt-5 space-y-3 text-sm">
             <div className="flex items-center justify-between gap-4">

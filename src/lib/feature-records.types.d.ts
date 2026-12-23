@@ -32,6 +32,8 @@ export interface FeatureRecord {
   data: Record<string, FeatureRecordValue>;
   createdAt: string;
   updatedAt: string;
+  /** Subscriptions list only: when their license was last checked. */
+  lastActiveAt?: string;
 }
 
 export interface FeatureRecordInput {

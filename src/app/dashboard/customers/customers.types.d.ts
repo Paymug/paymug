@@ -85,6 +85,8 @@ export interface CustomerSummary {
 export interface CustomersWorkspaceProps {
   /** Only the rows of `page`. */
   customers: CustomerSummary[];
+  /** Shown in the drawer on load. */
+  openCustomer?: CustomerSummary;
   page: number;
   /** Counted over all customers. */
   stats: { total: number; new: number; returning: number };

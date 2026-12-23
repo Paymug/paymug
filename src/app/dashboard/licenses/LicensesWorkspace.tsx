@@ -154,6 +154,13 @@ export function LicensesWorkspace({
                       {license.product}
                     </td>
                   )}
+                  {table.isVisible("lastActive") && (
+                    <td className="truncate px-4 py-3 tabular-nums text-muted">
+                      {license.lastActiveAt
+                        ? formatCustomerDate(license.lastActiveAt, timeZone)
+                        : "—"}
+                    </td>
+                  )}
                   <DataTableSettingsCell />
                 </tr>
               ))}

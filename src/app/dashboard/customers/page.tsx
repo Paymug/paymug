@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import { getSessionUser } from "@/lib/auth";
 import { listCustomerAccountsByEmails } from "@/lib/customer-accounts";
+import { getCustomerId } from "@/lib/customer-link.utils";
 import { listStoreCustomerEmailPreferences } from "@/lib/customer-email-preferences";
 import { listAbandonmentResponses } from "@/lib/abandonment-responses";
 import { listOrdersByUser } from "@/lib/db";
@@ -22,8 +23,11 @@ import { CustomersWorkspace } from "./CustomersWorkspace";
 import { buildCustomerSummaries } from "./customers-page.utils";
 
 export default async function CustomersPage({
+  params,
   searchParams,
 }: {
+  /** Set on /dashboard/customers/[id], which opens that customer. */
+  params: Promise<{ id?: string }>;
   searchParams: Promise<DashboardOverviewSearchParams & { page?: string }>;
 }) {
   const user = await getSessionUser();
@@ -116,6 +120,11 @@ export default async function CustomersPage({
     defaultCurrency: store.currency,
   });
 
+  const { id } = await params;
+  const openCustomer = id
+    ? customers.find((customer) => getCustomerId(customer.email) === id)
+    : undefined;
+
   const { rows, page, total } = await getTablePage(
     user.id,
     "customers",
@@ -135,6 +144,7 @@ export default async function CustomersPage({
     <div className={dashboardPageClass}>
       <CustomersWorkspace
         customers={rows}
+        openCustomer={openCustomer}
         page={page}
         stats={stats}
         currency={store.currency}
