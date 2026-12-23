@@ -90,7 +90,7 @@ export function AbandonmentTable({ rows, page, total }: AbandonmentTableProps) {
       </div>
       <PagedDataTable
         tableId="abandonment"
-        tableClassName="w-full min-w-[760px] text-left text-sm"
+        tableClassName="w-full text-left text-sm"
         head={
           <thead>
             <tr className="border-b border-border text-sm text-muted">

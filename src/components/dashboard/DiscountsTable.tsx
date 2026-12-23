@@ -181,7 +181,7 @@ export function DiscountsTable({
         </label>
       </div>
       <DataTableFrame stickyActions table={table} total={total}>
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-border text-muted">
               <th className="px-4 py-3 font-medium">Name</th>

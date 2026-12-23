@@ -116,7 +116,7 @@ export function CategoriesWorkspace({
       >
         {orderedCategories.length ? (
           <DataTableFrame stickyActions table={table} total={orderedCategories.length}>
-          <table className="w-full min-w-[680px] text-left text-sm">
+          <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[#e8e8ee] text-muted">
                 <th className="px-5 py-3 font-medium">Name</th>

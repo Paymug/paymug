@@ -16,7 +16,7 @@ const changed = new Map<string, TablePreference>();
 interface DataTableOptions {
   /** Width of a fixed column rendered before the managed columns (px). */
   leadingWidth?: number;
-  /** Minimum width of the trailing column holding the columns menu (px). */
+  /** Width of the trailing column holding the columns menu (px). */
   trailingWidth?: number;
   /** Keep settings in this browser, for pages without a merchant session. */
   local?: boolean;
@@ -160,25 +160,27 @@ export function useDataTable(
     [getPage, pageSize, server],
   );
 
+  // Columns share the width the table has, so it never scrolls sideways.
   const tableStyle = useMemo(
-    () => ({
-      tableLayout: "fixed" as const,
-      width: "100%",
-      minWidth:
-        visibleColumns.reduce((total, column) => total + getWidth(column), 0) +
-        leadingWidth +
-        trailingWidth,
-    }),
-    [getWidth, leadingWidth, trailingWidth, visibleColumns],
+    () => ({ tableLayout: "fixed" as const, width: "100%" }),
+    [],
   );
+  const totalWidth = visibleColumns.reduce(
+    (total, column) => total + getWidth(column),
+    0,
+  );
+  const getShare = (column: DataTableColumn) =>
+    `${(getWidth(column) / totalWidth) * 100}%`;
 
   return {
     columns,
     leadingWidth,
+    trailingWidth,
     visibleColumns,
     hidden,
     isVisible: (id: string) => !hidden.includes(id),
     getWidth,
+    getShare,
     toggleColumn,
     resetColumns,
     previewWidth,

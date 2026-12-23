@@ -323,7 +323,7 @@ export function WebhooksWorkspace() {
           </p>
         ) : (
           <DataTableFrame stickyActions table={deliveriesTable} total={deliveries.length}>
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-muted">
                   <th className="px-4 py-3 font-medium">Event</th>

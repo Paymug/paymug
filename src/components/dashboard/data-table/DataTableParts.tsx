@@ -32,11 +32,15 @@ const edgeClass = "[&_tr>:first-child]:pl-1 [&_tr>:last-child]:pr-1";
 const stickyActionsClass =
   "[&_thead_th:last-child]:right-0 [&_thead_th:last-child]:!z-30 [&_tbody_td:last-child]:sticky [&_tbody_td:last-child]:right-0 [&_tbody_td:last-child]:z-10 [&_tbody_td:last-child]:bg-white [&_tbody_tr[class*='hover:bg']:hover>td:last-child]:bg-[#fafafd]";
 
+/** Long text is cut off or wrapped, so a table never grows past the page. */
+const fitClass =
+  "[&_tbody_td:not(:last-child)]:overflow-hidden [&_tbody_td]:text-ellipsis [&_tbody_td]:[overflow-wrap:anywhere]";
+
 const noColumns: DataTableColumn[] = [];
 
 /**
- * Wrapper of a data table: the header row stays at the top while the rows
- * scroll, and the pager stays at the bottom. Set `stickyActions` when the last
+ * Wrapper of a data table: the header row stays at the top while the page
+ * scrolls, and the pager stays at the bottom. Set `stickyActions` when the last
  * column holds buttons; tables with managed columns already pin theirs.
  */
 export function DataTableFrame({
@@ -57,7 +61,7 @@ export function DataTableFrame({
   return (
     <div className={className}>
       <div
-        className={`max-h-[calc(100dvh-11rem)] overflow-auto ${stickyHeadClass} ${edgeClass} ${stickyActions ? stickyActionsClass : ""} ${table.loading ? "opacity-60" : ""}`}
+        className={`${fitClass} ${stickyHeadClass} ${edgeClass} ${stickyActions ? stickyActionsClass : ""} ${table.loading ? "opacity-60" : ""}`}
       >
         {children}
       </div>
@@ -215,9 +219,9 @@ export function DataTableColgroup({ table }: { table: DataTableState }) {
         <col style={{ width: table.leadingWidth }} />
       )}
       {table.visibleColumns.map((column) => (
-        <col key={column.id} style={{ width: table.getWidth(column) }} />
+        <col key={column.id} style={{ width: table.getShare(column) }} />
       ))}
-      <col />
+      <col style={{ width: table.trailingWidth }} />
     </colgroup>
   );
 }
