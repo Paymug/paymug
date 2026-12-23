@@ -11,7 +11,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Delete02Icon,
   PencilEdit01Icon,
-  PlusSignIcon,
 } from "@hugeicons/core-free-icons";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -36,6 +35,7 @@ import type { RightDrawerModalHandle } from "./RightDrawerModal.types";
 import {
   dashboardCardClass,
   dashboardIconButtonClass,
+  dashboardPrimaryButtonClass,
 } from "./dashboard.styles";
 import type {
   FeatureFormValues,
@@ -53,7 +53,7 @@ import {
 
 const noColumns: never[] = [];
 
-export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
+export function FeatureWorkspace({ feature, period }: FeatureWorkspaceProps) {
   const recordsKey = `feature:${feature.key}`;
   const [records, setRecords] = useRemembered<FeatureRecord[]>(recordsKey, []);
   const [productOptions, setProductOptions] = useRemembered<Array<{ label: string; value: string }>>(
@@ -177,7 +177,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
     feature.key === "discounts" && isEditing && Boolean(editingRecord);
 
   const showSubscriptionsView =
-    feature.key === "subscriptions" && !loading && records.length > 0;
+    Boolean(period) && !loading && records.length > 0;
 
   function startCreate() {
     setEditingId(null);
@@ -343,13 +343,16 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
   }
 
   return (
-    <div className="mt-6">
+    <div className={feature.key === "subscriptions" ? "" : "mt-6"}>
       <div className="flex items-start justify-end gap-2">
         {feature.allowCreate && !formOpen && !showSubscriptionsView && (
-          <Button type="button" onClick={startCreate}>
-            <HugeiconsIcon icon={PlusSignIcon} size={15} aria-hidden strokeWidth={2} />
+          <button
+            type="button"
+            onClick={startCreate}
+            className={dashboardPrimaryButtonClass}
+          >
             {feature.createLabel}
-          </Button>
+          </button>
         )}
         {feature.allowImport &&
           (feature.key === "customers" ||
@@ -442,6 +445,7 @@ export function FeatureWorkspace({ feature }: FeatureWorkspaceProps) {
 
       {showSubscriptionsView ? (
         <SubscriptionsView
+          period={period!}
           records={records}
           onCreate={
             feature.allowCreate && !formOpen ? startCreate : undefined

@@ -2,6 +2,7 @@ import type {
   DashboardFeatureKey,
   FeatureRecord,
 } from "@/lib/feature-records.types";
+import type { DashboardPeriod } from "./SubscriptionsView.types";
 
 export type DashboardFeatureFieldType =
   | "text"
@@ -52,10 +53,13 @@ export interface DashboardFeatureConfig {
 
 export interface DashboardFeaturePageProps {
   feature: DashboardFeatureConfig;
+  /** The dashboard period; set for pages that follow it. */
+  period?: DashboardPeriod;
 }
 
 export interface FeatureWorkspaceProps {
   feature: DashboardFeatureConfig;
+  period?: DashboardPeriod;
 }
 
 export interface FeatureRecordsResponse {

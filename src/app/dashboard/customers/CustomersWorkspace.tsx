@@ -1,4 +1,7 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { customerSearchFields } from "../table-search.utils";
 
 import { customerColumns } from "@/components/dashboard/data-table/columns";
 import {
@@ -14,7 +17,6 @@ import { useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
 import {
   dashboardCardClass,
-  dashboardPageCopyClass,
 } from "@/components/dashboard/dashboard.styles";
 import {
   badgeBaseClass,
@@ -34,55 +36,39 @@ export function CustomersWorkspace({
   customers,
   openCustomer,
   page,
-  stats,
+  total,
 }: CustomersWorkspaceProps) {
   const timeZone = useTimeZone();
   const [selectedCustomer, setSelectedCustomer] = useState(openCustomer);
   const server = useUrlPaging(page);
   const table = useDataTable("customers", customerColumns, { server });
-  const totalCustomers = stats.total;
-  const newCustomers = stats.new;
-  const returningCustomers = stats.returning;
-  const returnRate =
-    totalCustomers > 0 ? (returningCustomers / totalCustomers) * 100 : 0;
-  const tiles = [
-    { label: "Total customers", value: totalCustomers.toLocaleString() },
-    { label: "New customers", value: newCustomers.toLocaleString() },
-    {
-      label: "Return customer rate",
-      value: `${returnRate.toFixed(1)}%`,
-    },
-  ];
+  const search = useTableSearch();
+  const shown = search.filter(customers, customerSearchFields);
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="sr-only">Customers</h1>
-          <p className={dashboardPageCopyClass}>
-            The people who purchase from your store.
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search customers by name, email or order…"
+        />
+      </div>
+      {shown.length === 0 ? (
+        <div className={`${dashboardCardClass} mt-3 px-6 py-14 text-center`}>
+          <p className="text-sm font-medium">
+            {search.pending
+              ? "Searching…"
+              : search.query
+                ? "No customers match your search"
+                : "No customers in this period"}
           </p>
-        </div>
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {tiles.map((stat) => (
-          <div key={stat.label} className={`${dashboardCardClass} px-5 py-4`}>
-            <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
-            <p className="mt-1 text-xs text-muted">{stat.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {customers.length === 0 ? (
-        <div className={`${dashboardCardClass} mt-6 px-6 py-14 text-center`}>
-          <p className="text-sm font-medium">No customers yet</p>
           <p className="mt-1 text-sm text-muted">
             Customer profiles appear automatically after the first purchase.
           </p>
         </div>
       ) : (
-        <DataTableFrame table={table} total={stats.total} className="mt-6">
+        <DataTableFrame table={table} total={total} className="mt-3">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -98,7 +84,7 @@ export function CustomersWorkspace({
             </tr>
           </thead>
             <tbody>
-              {customers.map((customer) => (
+              {shown.map((customer) => (
                 <tr
                   key={customer.email}
                   onClick={() => setSelectedCustomer(customer)}

@@ -1,4 +1,7 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { invoiceSearchFields } from "../table-search.utils";
 
 import { DataTableFrame } from "@/components/dashboard/data-table/DataTableParts";
 import { useDataTable } from "@/components/dashboard/data-table/use-data-table";
@@ -30,17 +33,33 @@ export function InvoicesWorkspace({
     </Button>
   );
 
+  const search = useTableSearch();
+  const shown = search.filter(invoices, invoiceSearchFields);
+
   return (
-    <div className="mt-4 space-y-4">
-      {invoices.length === 0 ? (
+    <div>
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search invoices by number, name or email…"
+        />
+      </div>
+      <div className="mt-3" />
+      {shown.length === 0 ? (
         <EmptyState
-          title="No invoices yet"
+          title={
+            search.pending
+              ? "Searching…"
+              : search.query
+                ? "No invoices match your search"
+                : "No invoices in this period"
+          }
           description="Create one now and assign a customer whenever you like."
           action={create}
         />
       ) : (
         <>
-          <div className="flex justify-end">{create}</div>
           <DataTableFrame table={table} total={total}>
             <table className="w-full text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-[#9a9aaf]">
@@ -53,7 +72,7 @@ export function InvoicesWorkspace({
                 </tr>
               </thead>
               <tbody>
-                {invoices.map((invoice) => (
+                {shown.map((invoice) => (
                   <tr
                     key={invoice.id}
                     onClick={() => router.push(`/dashboard/invoices/${invoice.id}`)}

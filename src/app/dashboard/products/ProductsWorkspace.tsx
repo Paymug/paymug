@@ -1,4 +1,8 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { productSearchFields } from "../table-search.utils";
+import { DashboardDateRangePicker } from "../DashboardDateRangePicker";
 import { productColumns } from "@/components/dashboard/data-table/columns";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -17,9 +21,10 @@ import { useUrlPaging } from "@/components/dashboard/data-table/use-url-paging";
 import Link from "next/link";
 import {
   dashboardButtonBaseClass,
+  dashboardPrimaryButtonClass,
+  dashboardSecondaryButtonClass,
   dashboardCardClass,
   dashboardIconButtonClass,
-  dashboardPageCopyClass,
 } from "@/components/dashboard/dashboard.styles";
 import { EnvironmentCopyMenu } from "@/components/dashboard/EnvironmentCopyMenu";
 import { useRowSelection } from "@/components/dashboard/use-row-selection";
@@ -38,9 +43,11 @@ export function ProductsWorkspace({
   products,
   environment,
   performance,
+  period,
   currency,
   page,
   total,
+  productCount,
 }: ProductsWorkspaceProps) {
   const server = useUrlPaging(page);
   const table = useDataTable("products", productColumns, {
@@ -48,9 +55,11 @@ export function ProductsWorkspace({
     leadingWidth: 80,
     trailingWidth: 96,
   });
-  const selection = useRowSelection(products.map((product) => product.id));
+  const search = useTableSearch();
+  const shown = search.filter(products, productSearchFields);
+  const selection = useRowSelection(shown.map((product) => product.id));
   const stats = [
-    { label: "Products", value: total.toLocaleString() },
+    { label: "Products", value: productCount.toLocaleString() },
     { label: "Sales", value: performance.totals.sales.toLocaleString() },
     {
       label: "Revenue",
@@ -60,23 +69,23 @@ export function ProductsWorkspace({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="sr-only">Products</h1>
-          <p className={dashboardPageCopyClass}>
-            Digital products your customers can buy.
-          </p>
-        </div>
+      <h1 className="sr-only">Products</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <DashboardDateRangePicker
+          key={`${period.startDate}:${period.endDate}`}
+          {...period}
+          products={[]}
+        />
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/products/abandonment"
-            className={`${dashboardButtonBaseClass} border border-[#dddde7] bg-white text-[#555568] hover:border-accent/50 hover:bg-accent-soft hover:text-accent-hover`}
+            className={dashboardSecondaryButtonClass}
           >
             View abandonment
           </Link>
           <Link
             href="/dashboard/products/new"
-            className={`${dashboardButtonBaseClass} bg-accent text-dark hover:bg-accent-hover`}
+            className={dashboardPrimaryButtonClass}
           >
             New product
           </Link>
@@ -88,18 +97,38 @@ export function ProductsWorkspace({
         </div>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div
+        className={`${dashboardCardClass} mt-6 grid grid-cols-1 overflow-hidden sm:grid-cols-3`}
+      >
         {stats.map((stat) => (
-          <div key={stat.label} className={`${dashboardCardClass} px-5 py-4`}>
-            <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
-            <p className="mt-1 text-xs text-muted">{stat.label}</p>
+          <div
+            key={stat.label}
+            className="border-r border-[#e8e8ee] px-7 py-6 last:border-r-0"
+          >
+            <p className="text-3xl font-medium tracking-[-0.03em] tabular-nums text-[#27272f]">
+              {stat.value}
+            </p>
+            <p className="mt-2 text-sm text-muted">{stat.label}</p>
           </div>
         ))}
       </div>
 
-      {products.length === 0 ? (
-        <div className={`${dashboardCardClass} mt-6 px-6 py-14 text-center`}>
-          <p className="text-sm font-medium">No products yet</p>
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search products by name or ID…"
+        />
+      </div>
+      {shown.length === 0 ? (
+        <div className={`${dashboardCardClass} mt-3 px-6 py-14 text-center`}>
+          <p className="text-sm font-medium">
+            {search.pending
+              ? "Searching…"
+              : search.query
+                ? "No products match your search"
+                : "No products yet"}
+          </p>
           <p className="mt-1 text-sm text-muted">
             Create your first digital product and share the checkout link.
           </p>
@@ -111,7 +140,7 @@ export function ProductsWorkspace({
           </Link>
         </div>
       ) : (
-        <DataTableFrame table={table} total={total} className="mt-6">
+        <DataTableFrame table={table} total={total} className="mt-3">
           <table className="text-left text-sm" style={table.tableStyle}>
             <DataTableColgroup table={table} />
             <thead>
@@ -138,7 +167,7 @@ export function ProductsWorkspace({
               </tr>
             </thead>
             <tbody>
-              {products.map((product, index) => (
+              {shown.map((product, index) => (
                 <tr
                   key={product.id}
                   className={`group group/row border-b border-border last:border-0 ${

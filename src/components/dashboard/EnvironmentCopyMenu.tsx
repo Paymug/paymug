@@ -6,7 +6,7 @@ import {
 } from "@hugeicons/core-free-icons";
 
 import { useEffect, useRef, useState } from "react";
-import { dashboardButtonBaseClass } from "./dashboard.styles";
+import { dashboardSecondaryButtonClass } from "./dashboard.styles";
 import type {
   EnvironmentCopyMenuProps,
   EnvironmentCopyResponse,
@@ -63,7 +63,7 @@ export function EnvironmentCopyMenu({
     <div ref={menuRef} className="relative">
       <button
         type="button"
-        className={`${dashboardButtonBaseClass} border border-border bg-white text-foreground hover:bg-[#fafafd]`}
+        className={dashboardSecondaryButtonClass}
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
       >

@@ -19,7 +19,7 @@ export interface AnalyticsOverviewProps {
   startDate: string;
   endDate: string;
   interval: DashboardInterval;
-  rangeMode?: "relative" | "fixed";
+  rangeMode?: "relative" | "fixed" | "yesterday";
   productId: string;
   products: AnalyticsProduct[];
   earliestDate?: string;

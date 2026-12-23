@@ -3,7 +3,6 @@ import {
   ArrowLeft02Icon,
 } from "@hugeicons/core-free-icons";
 import Link from "next/link";
-import { PagedDataTable } from "@/components/dashboard/data-table/DataTableParts";
 import {
   dashboardButtonBaseClass,
   dashboardCardClass,
@@ -17,11 +16,16 @@ import { listProductsByUser } from "@/lib/db";
 import { getStoreById } from "@/lib/stores";
 import { getTablePage } from "@/lib/table-preferences";
 import { formatDateTimeInTimeZone } from "@/lib/timezone";
+import {
+  abandonmentSearchFields,
+  matchesSearch,
+} from "../../table-search.utils";
+import { AbandonmentTable } from "./AbandonmentTable";
 
 export default async function AbandonmentPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; q?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) return null;
@@ -36,14 +40,25 @@ export default async function AbandonmentPage({
     }),
     listProductsByUser(user.id, store.id, user.environment),
   ]);
+  const productNames = new Map(
+    products.map((product) => [product.id, product.name]),
+  );
+  const query = (await searchParams).q ?? "";
   const { rows, page, total } = await getTablePage(
     user.id,
     "abandonment",
-    responses,
+    responses.filter((response) =>
+      matchesSearch(
+        query,
+        abandonmentSearchFields({
+          ...response,
+          productName: response.productId
+            ? productNames.get(response.productId)
+            : undefined,
+        }),
+      ),
+    ),
     (await searchParams).page,
-  );
-  const productNames = new Map(
-    products.map((product) => [product.id, product.name]),
   );
 
   return (
@@ -86,59 +101,19 @@ export default async function AbandonmentPage({
           </Link>
         </div>
       ) : (
-        <PagedDataTable
-          tableId="abandonment"
-          className="mt-6"
-          tableClassName="w-full min-w-[760px] text-left text-sm"
-          head={
-            <thead>
-              <tr className="border-b border-border text-sm text-muted">
-                <th className="px-4 py-3 font-medium">Date</th>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <th className="px-4 py-3 font-medium">Answer</th>
-                <th className="px-4 py-3 font-medium">Updates</th>
-              </tr>
-            </thead>
-          }
+        <AbandonmentTable
           page={page}
           total={total}
-          rows={rows.map((response) => (
-                <tr
-                  key={response.id}
-                  className="border-b border-border last:border-0 align-top"
-                >
-                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
-                    {formatDateTimeInTimeZone(response.createdAt, user.timezone)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {response.productId
-                      ? productNames.get(response.productId) || "—"
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    {response.email || (
-                      <span className="text-muted">Not provided</span>
-                    )}
-                  </td>
-                  <td className="max-w-md px-4 py-3">
-                    {response.answer || (
-                      <span className="text-muted">No answer</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`${badgeBaseClass} ${
-                        response.marketingOptIn
-                          ? badgeVariantClasses.success
-                          : badgeVariantClasses.muted
-                      }`}
-                    >
-                      {response.marketingOptIn ? "Opted in" : "No"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+          rows={rows.map((response) => ({
+            id: response.id,
+            date: formatDateTimeInTimeZone(response.createdAt, user.timezone),
+            productName: response.productId
+              ? productNames.get(response.productId)
+              : undefined,
+            email: response.email || undefined,
+            answer: response.answer || undefined,
+            marketingOptIn: Boolean(response.marketingOptIn),
+          }))}
         />
       )}
     </div>

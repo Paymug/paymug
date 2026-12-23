@@ -88,8 +88,8 @@ export interface CustomersWorkspaceProps {
   /** Shown in the drawer on load. */
   openCustomer?: CustomerSummary;
   page: number;
-  /** Counted over all customers. */
-  stats: { total: number; new: number; returning: number };
+  /** Customers in the period, across all pages. */
+  total: number;
   currency: string;
 }
 

@@ -1,4 +1,7 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { orderSearchFields } from "../table-search.utils";
 import { orderColumns } from "@/components/dashboard/data-table/columns";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -393,19 +396,42 @@ export function OrdersWorkspace({
   const table = useDataTable("orders", orderColumns, { server });
   const selected = orders.find((order) => order.id === selectedId) || null;
 
-  if (orders.length === 0) {
-    return (
-      <div
-        className={`${dashboardCardClass} mt-6 px-6 py-14 text-center text-sm text-muted`}
-      >
-        No orders yet.
+  const search = useTableSearch();
+  const shown = search.filter(orders, (order) => [
+    ...orderSearchFields(order),
+    ...(order.timeline ?? []).map((entry) => entry.id),
+  ]);
+  const searchBox = (
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search orders by number, name, email or product…"
+        />
       </div>
+  );
+
+  if (shown.length === 0) {
+    return (
+      <>
+        {searchBox}
+        <div
+          className={`${dashboardCardClass} mt-3 px-6 py-14 text-center text-sm text-muted`}
+        >
+          {search.pending
+            ? "Searching…"
+            : search.query
+              ? "No orders match your search."
+              : "No orders in this period."}
+        </div>
+      </>
     );
   }
 
   return (
     <>
-      <DataTableFrame table={table} total={total} className="mt-6">
+      {searchBox}
+      <DataTableFrame table={table} total={total} className="mt-3">
         <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -421,7 +447,7 @@ export function OrdersWorkspace({
             </tr>
           </thead>
           <tbody>
-            {orders.map((order) => (
+            {shown.map((order) => (
               <tr
                 key={order.id}
                 className="group/row cursor-pointer border-b border-border transition last:border-0 hover:bg-[#fafafd]"

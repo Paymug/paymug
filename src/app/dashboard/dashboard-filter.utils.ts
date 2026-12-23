@@ -105,6 +105,7 @@ export function getCalendarDays(month: string) {
 export function getPresetRange(
   preset:
     | "today"
+    | "yesterday"
     | "7"
     | "14"
     | "30"
@@ -119,6 +120,11 @@ export function getPresetRange(
 ) {
   const end = fromDateKey(getTodayKey(timeZone));
   let start = new Date(end);
+
+  if (preset === "yesterday") {
+    const yesterday = toDateKey(addDays(end, -1));
+    return { startDate: yesterday, endDate: yesterday };
+  }
 
   if (preset === "today") {
     start = end;
@@ -146,6 +152,10 @@ function refreshSavedRelativeRange(
   timeZone: string,
 ): DashboardFilterState {
   const today = getTodayKey(timeZone);
+  // "Yesterday" moves with the calendar instead of turning into "Today".
+  if (saved.rangeMode === "yesterday") {
+    return { ...saved, ...getPresetRange("yesterday", undefined, timeZone) };
+  }
   if (
     !isDateKey(saved.startDate) ||
     !isDateKey(saved.endDate) ||
@@ -168,7 +178,14 @@ function refreshSavedRelativeRange(
       ? "today"
       : String(days)
     : undefined;
-  if (!preset) return saved;
+  // "All time" and "Year to date" keep their start and run up to today.
+  if (!preset) {
+    return {
+      ...saved,
+      endDate: today,
+      interval: getDashboardInterval(saved.startDate, today),
+    };
+  }
 
   const range = getPresetRange(
     preset as "today" | "7" | "14" | "30" | "90" | "365",

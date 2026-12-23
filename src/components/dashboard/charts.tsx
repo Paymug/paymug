@@ -112,7 +112,8 @@ export function AreaChart({
           borderColor: color,
           backgroundColor: toChartColorWithAlpha(color, fillOpacity),
           borderWidth: compact ? 2 : 3,
-          pointRadius: 0,
+          // A single point has no line to show, so draw it.
+          pointRadius: data.length === 1 ? 4 : 0,
           pointHoverRadius: compact ? 4 : 6,
           pointHoverBackgroundColor: "#ffffff",
           pointHoverBorderColor: color,
@@ -134,7 +135,8 @@ export function AreaChart({
           ),
           borderWidth: compact ? 2 : 3,
           borderDash: compact ? [5, 4] : [7, 5],
-          pointRadius: 0,
+          // A single point has no line to show, so draw it.
+          pointRadius: data.length === 1 ? 4 : 0,
           pointHoverRadius: compact ? 4 : 6,
           pointHoverBackgroundColor: "#ffffff",
           pointHoverBorderColor: comparisonColor,

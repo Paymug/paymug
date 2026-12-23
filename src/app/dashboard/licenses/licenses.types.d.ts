@@ -20,17 +20,11 @@ export interface LicenseRow {
   activations: LicenseAuthorityActivation[];
 }
 
-export interface LicensesSummary {
-  totalLicenses: number;
-  totalActivations: number;
-  newActivations: number;
-}
-
 export interface LicensesWorkspaceProps {
   /** Only the rows of `page`. */
   licenses: LicenseRow[];
   page: number;
-  summary: LicensesSummary;
+  total: number;
 }
 
 export interface LicenseDetailsDrawerProps {

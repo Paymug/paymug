@@ -6,18 +6,6 @@ import type { SubscriptionEventType } from "@/lib/subscription-events.types";
 
 export type SubscriptionMetric = "total" | "new" | "active" | "churn";
 export type SubscriptionInterval = "daily" | "weekly" | "monthly";
-export type SubscriptionRangePreset = "7" | "30" | "90" | "365" | "all";
-
-export const rangePresetOptions: Array<{
-  value: SubscriptionRangePreset;
-  label: string;
-}> = [
-  { value: "7", label: "Last 7 days" },
-  { value: "30", label: "Last 30 days" },
-  { value: "90", label: "Last 90 days" },
-  { value: "365", label: "Last 12 months" },
-  { value: "all", label: "All time" },
-];
 
 export const intervalOptions: Array<{
   value: SubscriptionInterval;
@@ -221,30 +209,13 @@ export interface SubscriptionRange {
   endKey: string;
 }
 
-export function getSubscriptionRange(
-  preset: SubscriptionRangePreset,
-  records: FeatureRecord[],
-  timeZone: string,
-  now = new Date(),
-): SubscriptionRange {
-  const endKey = dayKey(now, timeZone);
-  if (preset === "all") {
-    const earliest = records
-      .map((record) => dayKey(record.createdAt, timeZone))
-      .filter(Boolean)
-      .sort()[0];
-    return { startKey: earliest || addDaysToKey(endKey, -29), endKey };
-  }
-  return { startKey: addDaysToKey(endKey, -(Number(preset) - 1)), endKey };
-}
-
 interface Bucket {
   startKey: string;
   endKey: string;
   label: string;
 }
 
-function buildBuckets(
+export function buildBuckets(
   range: SubscriptionRange,
   interval: SubscriptionInterval,
 ): Bucket[] {

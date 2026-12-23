@@ -1,4 +1,7 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { licenseSearchFields } from "../table-search.utils";
 
 import { licenseColumns } from "@/components/dashboard/data-table/columns";
 import {
@@ -33,7 +36,7 @@ function statusVariant(
 export function LicensesWorkspace({
   licenses,
   page,
-  summary,
+  total,
 }: LicensesWorkspaceProps) {
   const timeZone = useTimeZone();
   const [rows, setRows] = useState(licenses);
@@ -42,45 +45,40 @@ export function LicensesWorkspace({
   const table = useDataTable("licenses", licenseColumns, { server });
   useEffect(() => setRows(licenses), [licenses]);
 
-  const stats = [
-    { label: "Total licenses", value: summary.totalLicenses.toLocaleString() },
-    {
-      label: "Total activations",
-      value: summary.totalActivations.toLocaleString(),
-    },
-    {
-      label: "New activations",
-      value: summary.newActivations.toLocaleString(),
-    },
-  ];
-
   function updateRow(updated: LicenseRow) {
     setRows((current) =>
       current.map((row) => (row.id === updated.id ? updated : row)),
     );
   }
 
+  const search = useTableSearch();
+  const shown = search.filter(rows, licenseSearchFields);
+
   return (
     <>
-      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stats.map((stat) => (
-          <div key={stat.label} className={`${dashboardCardClass} px-5 py-4`}>
-            <p className="text-2xl font-semibold tabular-nums">{stat.value}</p>
-            <p className="mt-1 text-xs text-muted">{stat.label}</p>
-          </div>
-        ))}
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search licenses by key, product, name or email…"
+        />
       </div>
-
-      {rows.length === 0 ? (
-        <div className={`${dashboardCardClass} mt-6 px-6 py-14 text-center`}>
-          <p className="text-sm font-medium">No licenses yet</p>
+      {shown.length === 0 ? (
+        <div className={`${dashboardCardClass} mt-3 px-6 py-14 text-center`}>
+          <p className="text-sm font-medium">
+            {search.pending
+              ? "Searching…"
+              : search.query
+                ? "No licenses match your search"
+                : "No licenses in this period"}
+          </p>
           <p className="mt-1 text-sm text-muted">
             License keys are created automatically when a licensed product is
             purchased.
           </p>
         </div>
       ) : (
-        <DataTableFrame table={table} total={summary.totalLicenses} className="mt-6">
+        <DataTableFrame table={table} total={total} className="mt-3">
           <table className="text-left text-sm" style={table.tableStyle}>
           <DataTableColgroup table={table} />
           <thead>
@@ -96,7 +94,7 @@ export function LicensesWorkspace({
             </tr>
           </thead>
             <tbody>
-              {rows.map((license) => (
+              {shown.map((license) => (
                 <tr
                   key={license.id}
                   onClick={() => setSelected(license)}

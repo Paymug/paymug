@@ -1,4 +1,7 @@
 "use client";
+import { TableSearch } from "@/components/dashboard/TableSearch";
+import { useTableSearch } from "@/components/dashboard/data-table/use-table-search";
+import { reportSearchFields } from "../table-search.utils";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -67,11 +70,31 @@ export function ReportsWorkspace({
     }
   }
 
-  if (reports.length === 0) {
+  const search = useTableSearch();
+  const shown = search.filter(reports, reportSearchFields);
+  const searchBox = (
+      <div className="mt-8 flex">
+        <TableSearch
+          value={search.query}
+          onChange={search.setQuery}
+          placeholder="Search reports by product, email or issue…"
+        />
+      </div>
+  );
+
+  if (shown.length === 0) {
     return (
-      <div className="mt-4">
+      <div>
+        {searchBox}
+        <div className="mt-3" />
         <EmptyState
-          title="No reports yet"
+          title={
+            search.pending
+              ? "Searching…"
+              : search.query
+                ? "No reports match your search"
+                : "No reports in this period"
+          }
           description="When a buyer reports a payment problem at checkout, it shows up here."
         />
       </div>
@@ -79,8 +102,9 @@ export function ReportsWorkspace({
   }
 
   return (
-    <div className="mt-4">
-      <DataTableFrame table={table} total={total}>
+    <div>
+      {searchBox}
+      <DataTableFrame table={table} total={total} className="mt-3">
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wide text-[#9a9aaf]">
             <tr className="border-b border-[#ececf1]">
@@ -93,7 +117,7 @@ export function ReportsWorkspace({
             </tr>
           </thead>
           <tbody>
-            {reports.map((report) => (
+            {shown.map((report) => (
               <tr
                 key={report.id}
                 onClick={() => setOpen(report)}

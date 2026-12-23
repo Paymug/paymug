@@ -7,15 +7,15 @@ import {
   ArrowUpRight01Icon,
   DollarCircleIcon,
   Invoice01Icon,
-  PlusSignIcon,
-  Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { useMemo, useState } from "react";
 import { CustomerAvatar } from "@/components/CustomerAvatar";
 import Link from "next/link";
 import { getCustomerPath } from "@/lib/customer-link.utils";
 import { CustomSelect } from "@/components/CustomSelect";
-import { Button } from "@/components/ui";
+import { DashboardDateRangePicker } from "@/app/dashboard/DashboardDateRangePicker";
+import { matchesSearch } from "@/app/dashboard/table-search.utils";
+import { TableSearch } from "./TableSearch";
 import { StatusMultiFilter } from "./StatusMultiFilter";
 import { AreaChart } from "@/components/dashboard/charts";
 import { useTimeZone } from "@/components/dashboard/TimeZoneProvider";
@@ -23,7 +23,10 @@ import { getGravatarUrl } from "@/lib/customer-avatar";
 import { formatMoney } from "@/lib/format";
 import type { SubscriptionEventType } from "@/lib/subscription-events.types";
 import { RightDrawerModal } from "./RightDrawerModal";
-import { dashboardCardClass } from "./dashboard.styles";
+import {
+  dashboardCardClass,
+  dashboardPrimaryButtonClass,
+} from "./dashboard.styles";
 import {
   DataTableColgroup,
   DataTableFrame,
@@ -42,21 +45,18 @@ import type { ChartCommerceSeries } from "./charts.types";
 import {
   buildSubscriptionSeries,
   buildSubscriptionsCsv,
-  formatDayKey,
+  dayKey,
   formatSubscriptionRevenue,
   getSubscriptionCustomerName,
   getSubscriptionOrderLabel,
   getSubscriptionProviderInfo,
-  getSubscriptionRange,
   getSubscriptionStats,
   getSubscriptionStatusStyle,
   getSubscriptionTimeline,
   groupSubscriptionRecords,
   intervalOptions,
-  rangePresetOptions,
   type SubscriptionInterval,
   type SubscriptionMetric,
-  type SubscriptionRangePreset,
 } from "./subscriptions-view.utils";
 import type { SubscriptionsViewProps } from "./SubscriptionsView.types";
 
@@ -79,13 +79,13 @@ const statusLines: Array<{ status: string; label: string; color: string }> = [
 
 export function SubscriptionsView({
   records,
+  period,
   onCreate,
   createLabel = "Add subscription",
   onEdit,
   onDelete,
 }: SubscriptionsViewProps) {
   const timeZone = useTimeZone();
-  const [preset, setPreset] = useState<SubscriptionRangePreset>("30");
   const [interval, setInterval] = useState<SubscriptionInterval>("daily");
   const [metric, setMetric] = useState<SubscriptionMetric>("total");
   const [query, setQuery] = useState("");
@@ -95,8 +95,8 @@ export function SubscriptionsView({
   const selected = records.find((record) => record.id === selectedId) || null;
 
   const range = useMemo(
-    () => getSubscriptionRange(preset, records, timeZone),
-    [preset, records, timeZone],
+    () => ({ startKey: period.startDate, endKey: period.endDate }),
+    [period.startDate, period.endDate],
   );
   const stats = useMemo(
     () => getSubscriptionStats(records, range, timeZone),
@@ -130,8 +130,11 @@ export function SubscriptionsView({
   );
 
   const rows = useMemo(() => {
-    const needle = query.trim().toLowerCase();
     return groupSubscriptionRecords(records)
+      .filter(({ record }) => {
+        const day = dayKey(record.createdAt, timeZone);
+        return day >= range.startKey && day <= range.endKey;
+      })
       .filter(
         ({ record }) =>
           statuses.length === 0 ||
@@ -139,16 +142,17 @@ export function SubscriptionsView({
             record.status === "approval_cancelled" ? "cancelled" : record.status,
           ),
       )
-      .filter(
-        ({ record }) =>
-          !needle ||
-          [record.title, record.subtitle, getSubscriptionCustomerName(record)]
-            .join(" ")
-            .toLowerCase()
-            .includes(needle),
+      .filter(({ record }) =>
+        matchesSearch(query, [
+          record.id,
+          getSubscriptionOrderLabel(record),
+          record.title,
+          record.subtitle,
+          getSubscriptionCustomerName(record),
+        ]),
       )
       .sort((a, b) => b.record.createdAt.localeCompare(a.record.createdAt));
-  }, [records, query, statuses]);
+  }, [records, query, statuses, range, timeZone]);
 
   function exportCsv() {
     const blob = new Blob([buildSubscriptionsCsv(rows.map((row) => row.record))], {
@@ -174,22 +178,13 @@ export function SubscriptionsView({
   ];
 
   return (
-    <div className="mt-3">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-6">
-          <CustomSelect
-            value={preset}
-            onValueChange={(value) => setPreset(value as SubscriptionRangePreset)}
-            options={rangePresetOptions.map((option) => ({
-              value: option.value,
-              label:
-                option.value === preset
-                  ? `${formatDayKey(range.startKey, true)} — ${formatDayKey(range.endKey, true)}`
-                  : option.label,
-            }))}
-            variant="plain"
-            ariaLabel="Date range"
-            triggerClassName="text-sm"
+          <DashboardDateRangePicker
+            key={`${period.startDate}:${period.endDate}`}
+            {...period}
+            products={[]}
           />
           <CustomSelect
             value={interval}
@@ -210,6 +205,15 @@ export function SubscriptionsView({
               {line.label}
             </span>
           ))}
+          {onCreate && (
+            <button
+              type="button"
+              onClick={onCreate}
+              className={dashboardPrimaryButtonClass}
+            >
+              {createLabel}
+            </button>
+          )}
         </div>
       </div>
 
@@ -228,10 +232,6 @@ export function SubscriptionsView({
           emptyLabel=""
           title={tiles.find((tile) => tile.key === metric)?.label}
         />
-        <div className="mt-2 flex justify-between text-sm text-muted">
-          <span>{formatDayKey(range.startKey)}</span>
-          <span>{formatDayKey(range.endKey)}</span>
-        </div>
       </div>
 
       <div
@@ -256,25 +256,14 @@ export function SubscriptionsView({
       </div>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
-        <label className="relative flex min-w-56 flex-1 items-center">
-          <HugeiconsIcon
-            icon={Search01Icon}
-            size={18}
-            className="pointer-events-none absolute left-0 text-[#9191aa]"
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => {
-                setQuery(event.target.value);
-                table.setPage(0);
-              }}
-            placeholder="Search subscriptions by product, name or email…"
-            aria-label="Search subscriptions"
-            className="w-full border-0 bg-transparent py-2 pl-8 text-sm text-[#27272f] outline-none placeholder:text-[#9191aa]"
-          />
-        </label>
+        <TableSearch
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            table.setPage(0);
+          }}
+          placeholder="Search subscriptions by number, product, name or email…"
+        />
         <div className="flex items-center gap-5">
           <div className="flex items-center gap-1.5 text-sm text-muted">
             <span>Status:</span>
@@ -298,17 +287,6 @@ export function SubscriptionsView({
             <HugeiconsIcon icon={ArrowUpRight01Icon} size={16} aria-hidden />
             Export
           </button>
-          {onCreate && (
-            <Button
-              type="button"
-              onClick={onCreate}
-              aria-label={createLabel}
-              title={createLabel}
-              className="!h-9 !w-9 !min-h-0 !rounded-full !p-0"
-            >
-              <HugeiconsIcon icon={PlusSignIcon} size={18} aria-hidden strokeWidth={2} />
-            </Button>
-          )}
         </div>
       </div>
 

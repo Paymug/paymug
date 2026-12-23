@@ -23,6 +23,7 @@ import type { DashboardFilterProps } from "./dashboard-overview.types";
 
 const presets = [
   { value: "today", label: "Today" },
+  { value: "yesterday", label: "Yesterday" },
   { value: "7", label: "Last 7 days" },
   { value: "14", label: "Last 14 days" },
   { value: "30", label: "Last 30 days" },
@@ -54,20 +55,24 @@ export function DashboardDateRangePicker({
     getMonthKey(new Date(`${startDate}T12:00:00Z`))
   );
 
-  function navigate(nextStart: string, nextEnd: string, custom = false) {
+  function navigate(
+    nextStart: string,
+    nextEnd: string,
+    rangeMode: "relative" | "fixed" | "yesterday" = "relative",
+  ) {
     const nextState = {
       startDate: nextStart,
       endDate: nextEnd,
       interval: getDashboardInterval(nextStart, nextEnd),
       productId,
-      rangeMode: custom ? ("fixed" as const) : ("relative" as const),
+      rangeMode,
     };
     saveDashboardFilterPreference(nextState);
     setDraftStart(nextStart);
     setDraftEnd(nextEnd);
     setLeftMonth(getMonthKey(new Date(`${nextStart}T12:00:00Z`)));
     setSelectingEnd(false);
-    setShowCustomInputs(custom);
+    setShowCustomInputs(rangeMode === "fixed");
     router.refresh();
     setOpen(false);
   }
@@ -130,7 +135,11 @@ export function DashboardDateRangePicker({
                         return;
                       }
                       const range = getPresetRange(preset.value, earliestDate, timeZone);
-                      navigate(range.startDate, range.endDate);
+                      navigate(
+                        range.startDate,
+                        range.endDate,
+                        preset.value === "yesterday" ? "yesterday" : "relative",
+                      );
                     }}
                     className={`rounded-lg px-3 py-2 text-left text-sm hover:bg-[#f7f7f8] ${
                       preset.value === "custom"
@@ -199,7 +208,7 @@ export function DashboardDateRangePicker({
                     </Button>
                     <Button
                       type="button"
-                      onClick={() => navigate(draftStart, draftEnd, true)}
+                      onClick={() => navigate(draftStart, draftEnd, "fixed")}
                     >
                       Apply
                     </Button>

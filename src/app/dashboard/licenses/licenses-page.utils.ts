@@ -6,7 +6,7 @@ import {
   parseLicenseSeatLimit,
 } from "@/lib/license-activations.utils";
 import { getLicenseLastActiveAt } from "@/lib/license-activity.utils";
-import type { LicenseRow, LicensesSummary } from "./licenses.types";
+import type { LicenseRow } from "./licenses.types";
 
 function asString(value: FeatureRecordValue | undefined): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
@@ -69,25 +69,4 @@ export function buildLicenseRows(input: {
       activations,
     };
   });
-}
-
-export function buildLicensesSummary(
-  licenses: LicenseRow[],
-  startDate: string,
-  endDate: string,
-): LicensesSummary {
-  let totalActivations = 0;
-  let newActivations = 0;
-  for (const license of licenses) {
-    totalActivations += license.activations.length;
-    for (const activation of license.activations) {
-      const day = activation.activatedAt.slice(0, 10);
-      if (day >= startDate && day <= endDate) newActivations += 1;
-    }
-  }
-  return {
-    totalLicenses: licenses.length,
-    totalActivations,
-    newActivations,
-  };
 }

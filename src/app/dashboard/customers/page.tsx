@@ -1,4 +1,3 @@
-import { cookies } from "next/headers";
 import { dashboardPageClass } from "@/components/dashboard/dashboard.styles";
 import { getSessionUser } from "@/lib/auth";
 import { listCustomerAccountsByEmails } from "@/lib/customer-accounts";
@@ -13,11 +12,9 @@ import { listVisitorVisitMinutes } from "@/lib/visitor-analytics";
 import { toWallClockIso } from "@/lib/timezone";
 import { listOriginVisitsByEmail } from "@/lib/customer-origin";
 import { getTablePage } from "@/lib/table-preferences";
-import {
-  dashboardFilterCookieName,
-  parseDashboardFilterCookie,
-  parseDashboardFilterState,
-} from "../dashboard-filter.utils";
+import { getDashboardPeriod } from "../dashboard-period.utils";
+import { matchesSearch, customerSearchFields } from "../table-search.utils";
+import { DashboardTrends } from "../DashboardTrends";
 import type { DashboardOverviewSearchParams } from "../dashboard-overview.types";
 import { CustomersWorkspace } from "./CustomersWorkspace";
 import { buildCustomerSummaries } from "./customers-page.utils";
@@ -28,22 +25,14 @@ export default async function CustomersPage({
 }: {
   /** Set on /dashboard/customers/[id], which opens that customer. */
   params: Promise<{ id?: string }>;
-  searchParams: Promise<DashboardOverviewSearchParams & { page?: string }>;
+  searchParams: Promise<DashboardOverviewSearchParams & { page?: string; q?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) return null;
   const store = await getStoreById(user.activeStoreId, user.id, user.environment);
   if (!store) return null;
 
-  const cookieJar = await cookies();
-  const filter = parseDashboardFilterState(
-    await searchParams,
-    parseDashboardFilterCookie(
-      cookieJar.get(dashboardFilterCookieName)?.value,
-      user.timezone,
-    ),
-    user.timezone,
-  );
+  const period = await getDashboardPeriod(user, await searchParams);
 
   const [
     orders,
@@ -125,28 +114,72 @@ export default async function CustomersPage({
     ? customers.find((customer) => getCustomerId(customer.email) === id)
     : undefined;
 
+  // Customers who joined or ordered in the period.
+  const periodCustomers = customers.filter(
+    (customer) =>
+      period.includes(customer.firstSeen) ||
+      customer.orders.some((order) =>
+        period.includes(order.paidAt || order.createdAt),
+      ),
+  );
+  const query = (await searchParams).q ?? "";
   const { rows, page, total } = await getTablePage(
     user.id,
     "customers",
-    customers,
+    periodCustomers.filter((customer) =>
+      matchesSearch(query, customerSearchFields(customer)),
+    ),
     (await searchParams).page,
   );
-  const stats = {
-    total,
-    new: customers.filter((customer) => {
-      const firstSeen = toWallClockIso(customer.firstSeen, user.timezone).slice(0, 10);
-      return firstSeen >= filter.startDate && firstSeen <= filter.endDate;
-    }).length,
-    returning: customers.filter((customer) => customer.isReturning).length,
-  };
+  const onClock = (value: string) => toWallClockIso(value, user.timezone);
+  const joined = customers.map((customer) => ({
+    at: onClock(customer.firstSeen),
+  }));
+  // One point per payment; `id` counts each buyer once per step.
+  const payments = customers.flatMap((customer) =>
+    customer.orders
+      .filter((order) => order.status === "paid")
+      .map((order) => onClock(order.paidAt || order.createdAt))
+      .sort()
+      .map((at, index) => ({ at, id: customer.email, repeat: index > 0 })),
+  );
+  const buyers = payments.map(({ at, id }) => ({ at, id }));
+  const returningBuyers = payments
+    .filter((payment) => payment.repeat)
+    .map(({ at, id }) => ({ at, id }));
 
   return (
     <div className={dashboardPageClass}>
+      <h1 className="sr-only">Customers</h1>
+      <DashboardTrends
+        period={period.pickerProps(customers.map((customer) => customer.firstSeen))}
+        metrics={[
+          {
+            key: "new",
+            label: "New customers",
+            format: "number",
+            points: joined,
+          },
+          {
+            key: "paying",
+            label: "Paying customers",
+            format: "number",
+            points: buyers,
+          },
+          {
+            key: "returning",
+            label: "Returning buyer rate",
+            format: "percent",
+            points: returningBuyers,
+            per: buyers,
+          },
+        ]}
+      />
       <CustomersWorkspace
         customers={rows}
         openCustomer={openCustomer}
         page={page}
-        stats={stats}
+        total={total}
         currency={store.currency}
       />
     </div>

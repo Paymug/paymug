@@ -1,21 +1,13 @@
-import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import {
   groupOrderAttempts,
   isIncompleteJourney,
 } from "@/app/dashboard/orders/orders-page.utils";
-import { getDb } from "@/db";
-import { checkoutReminders } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
-import { appendCheckoutCustomData } from "@/lib/checkout-custom-data";
-import { renderCheckoutReminderEmail } from "@/lib/checkout-reminder-email";
-import { sendCloudflareEmailStrict } from "@/lib/cloudflare-email";
+import { sendCheckoutReminder } from "@/lib/checkout-reminder-send";
 import { listOrdersByUser, listProductSummariesByUser } from "@/lib/db";
 import { isInvoiceOrder } from "@/lib/invoice-order.utils";
-import { sendAndLogOrderEmail } from "@/lib/order-email-log";
 import { requireProFeature } from "@/lib/pro-feature-access";
-import { getProductPublicPath } from "@/lib/product-paths";
-import { getRuntimeAbsoluteUrl } from "@/lib/runtime-env";
 import { getStoreById } from "@/lib/stores";
 import type { PublicUser } from "@/lib/types";
 import { jsonError } from "@/lib/utils";
@@ -79,7 +71,6 @@ export async function POST(request: Request) {
   ]);
   if (!store) return jsonError("Store not found", 404);
   const selected = new Set(parsed.data.orderIds);
-  const db = await getDb();
   const result = { sent: 0, failed: 0 };
 
   for (const { representative: order } of journeys) {
@@ -92,61 +83,21 @@ export async function POST(request: Request) {
       result.failed += 1;
       continue;
     }
-    const path = getProductPublicPath({
-      id: product.id,
-      slug: product.slug,
-      environment: user.environment,
-    });
-    const query = new URLSearchParams();
-    appendCheckoutCustomData(query, order.custom);
-    const email = renderCheckoutReminderEmail(
-      {
-        subject: store.abandonedCheckoutEmailSubject ?? null,
-        body: store.abandonedCheckoutEmailBody ?? null,
-      },
-      {
-        name: order.customerName ?? null,
-        email: order.customerEmail,
-        productName: order.productName,
-        storeName: store.name,
-        checkoutUrl: await getRuntimeAbsoluteUrl(
-          query.size ? `${path}?${query}` : path,
-          request.url,
-        ),
-      },
-    );
-    const content = { ...email, to: order.customerEmail };
     try {
-      await sendAndLogOrderEmail(order, "checkout_reminder", content, () =>
-        sendCloudflareEmailStrict(content, {
-          environment: user.environment,
-          name: store.name,
-          replyTo: store.emailReplyTo || store.emailFrom,
-        }),
-      );
+      await sendCheckoutReminder({
+        store,
+        environment: user.environment,
+        product,
+        email: order.customerEmail,
+        name: order.customerName,
+        order,
+        requestUrl: request.url,
+      });
+      result.sent += 1;
     } catch (error) {
       console.error("Abandoned checkout email failed", order.id, error);
       result.failed += 1;
-      continue;
     }
-    result.sent += 1;
-    // Stops the automatic reminder from emailing the same journey again.
-    const now = new Date().toISOString();
-    await db
-      .update(checkoutReminders)
-      .set({ sentAt: now, updatedAt: now })
-      .where(
-        and(
-          eq(checkoutReminders.storeId, user.activeStoreId),
-          eq(checkoutReminders.productId, order.productId),
-          eq(checkoutReminders.environment, user.environment),
-          eq(
-            checkoutReminders.customerEmail,
-            order.customerEmail.trim().toLowerCase(),
-          ),
-          isNull(checkoutReminders.sentAt),
-        ),
-      );
   }
   return Response.json(result);
 }

@@ -18,7 +18,7 @@ export interface DashboardFilterState {
   endDate: string;
   interval: DashboardInterval;
   productId: string;
-  rangeMode?: "relative" | "fixed";
+  rangeMode?: "relative" | "fixed" | "yesterday";
 }
 
 export type DashboardFilterPreference = DashboardFilterState;
